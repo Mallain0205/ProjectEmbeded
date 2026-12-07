@@ -1,7 +1,7 @@
 # DryWise: ราวตากผ้าหมุนหนีฝน (Prototype)
 
 โน๊ตโปรเจกต์ Embedded System (CEDT) Final Project 2026
-อัปเดตล่าสุด: 24 พ.ย. 2026 (เหลือเวลา 14 วันถึงวันนำเสนอ 8 ธ.ค.)
+อัปเดตล่าสุด: 27 พ.ย. 2026 (เหลือเวลา 11 วันถึงวันนำเสนอ 8 ธ.ค.)
 
 ---
 
@@ -30,21 +30,21 @@
 | PlatformIO โปรเจกต์เดียว 2 env (node / gateway) | ✅ | บอร์ด ESP32 DevKit ปกติ 2 ตัว (`esp32dev`) |
 | Node: DHT22 -> ESP-NOW (มี node_id, seq) | ✅ | |
 | Node: Load cell 1 kg + HX711 ตรวจ "มีผ้า/ไม่มีผ้า" | ◐ | ทำงานบนโต๊ะแล้ว (ผ้าทำให้ค่าดิบลดราว 37,000 count, นอยส์ sd ~19–38 count) **เกณฑ์สุดท้ายจะตั้งใหม่หลังติดตั้งกับโครง/servo/ตะเกียบ** ดูข้อ 2.11 |
-| Gateway: เซนเซอร์ฝน + MQTT ไป NETPIE | ✅ | ยังต้องปรับเกณฑ์ฝนให้ตรงกับโมดูลที่ใช้ |
+| Gateway: เซนเซอร์ฝน + MQTT ไป NETPIE | ✅ | ทดสอบแล้ว: ตอนแห้ง `rain_raw` ~4095 ตอนเปียกตรวจเจอ (ยังไม่ได้เก็บตัวเลขเป็น metric: ดูข้อ 2.13) |
 | NETPIE Dashboard แสดงข้อมูลจาก gateway | ✅ | |
-| Gateway: BMP280 (ความกดอากาศ + ประวัติ 3 ชม.) | ◐ | โค้ดและขั้นตอนพร้อมแล้ว (ข้อ 2.12) รอต่อสายและทดสอบ |
+| Gateway: BMP280 + ประวัติความกด 3 ชม. เก็บลง NVS + NTP | ✅ | ทำงานแล้ว ประวัติข้ามการรีบูตได้ (ข้อ 2.12) `dp1h` / `dp3h` เริ่มมีค่าเมื่อสะสมครบเวลา |
 | เว็บ Next.js + TypeScript | ◐ | มีโครงหน้าและ `/api/shadow` ดึงจาก NETPIE ฝั่ง server ยืนยันว่าแสดงค่าจริงทั้งหน้า |
 | ล้างข้อมูลจำลองเก่าใน Shadow (`light_raw`, `sim`) | ◐ | ตรวจว่าไม่มีฟิลด์ค้าง |
-| Device Schema + กราฟย้อนหลัง (เก็บข้อมูลอนุกรมเวลา) | ☐ | ต้องทำเพื่อเก็บประวัติความกดอากาศไว้ใช้กับ AI และรายงาน |
+| Device Schema + กราฟย้อนหลัง (เก็บข้อมูลอนุกรมเวลา) | ✅ | ตั้งแล้ว กราฟ `pressure_hpa` มีข้อมูลไหลเข้า ส่วน `dp1h_hpa` / `dp3h_hpa` ว่างจนกว่าจะสะสมครบ 1 / 3 ชม. |
 | KY-018 (แสง) | ☐ | |
 | Servo + กลไกราว + e-stop | ☐ | **พักไว้ก่อน เก็บเป็นตัวเลือก** (ข้อ 4.10, 4.11) |
-| AI ทำนายฝน (รันบน gateway) | ☐ | |
+| AI ทำนายฝน (รันบน gateway) | ◐ | สคริปต์ดึงข้อมูล Open-Meteo + เทรน + export C header พร้อมแล้ว (โฟลเดอร์ `ml/` ข้อ 4.6) ยังไม่ได้รันกับข้อมูลจริง และยังไม่ได้ใส่ใน gateway |
 | Discord แจ้งเตือน (M6) ผ่าน webhook | ☐ | ดูข้อ 2.10 |
 | FreeRTOS tasks / ISR / TLS (E1/E2/E5) | ☐ | ตอนนี้ใช้ queue + Arduino loop |
 | Deploy Vercel | ☐ | ทางเลือก ยังไม่ตัดสินใจ |
 | Git: commit ของทุกคน + ไม่มี secrets | ◐ | |
 
-เซนเซอร์ที่ใช้งานได้แล้วมี **3 ชนิด** (DHT22 + load cell ที่ node, ฝนที่ gateway) เมื่อต่อ BMP280 จะเป็น 4 ชนิด และเมื่อเพิ่ม KY-018 จะครบ 5 ชนิดตามเกณฑ์ M1
+เซนเซอร์ที่ใช้งานได้แล้วมี **4 ชนิด** (DHT22 + load cell ที่ node, ฝน + BMP280 ที่ gateway) เหลือ KY-018 อีกตัวจะครบ 5 ชนิดตามเกณฑ์ M1
 
 ---
 
@@ -81,7 +81,7 @@
 | อุปกรณ์ | ขาโมดูล -> ESP32 |
 |---|---|
 | เซนเซอร์ฝน | VCC -> **3V3** (ห้ามใช้ 5V), GND -> GND, AO -> GPIO35 (ADC1 input-only), DO -> GPIO25 (เตรียมไว้ทำ ISR) |
-| BMP280 (I2C) | VCC -> **3V3**, GND -> GND, **SDA -> GPIO21**, **SCL -> GPIO22** (ดูข้อ 2.12) |
+| BMP280 (I2C, โมดูล 6 ขา) | VCC -> **3V3**, GND -> GND, **SDA -> GPIO21**, **SCL -> GPIO22**, **CSB -> 3V3** (โหมด I2C), **SDO -> GND** (address 0x76) (ดูข้อ 2.12) |
 
 ขาที่วางแผนไว้สำหรับอุปกรณ์ที่ยังไม่ต่อ (gateway)
 
@@ -111,6 +111,7 @@ ProjectEmbeded/
 ├─ src/
 │  ├─ node/main.cpp
 │  └─ gateway/main.cpp
+├─ ml/                      <- สคริปต์ Python ดึงข้อมูล Open-Meteo + เทรนโมเดลทำนายฝน (อยู่นอก src/ PlatformIO ไม่ build)
 └─ (โฟลเดอร์เว็บ: แนะนำให้ย้ายไปชื่อ web/ แทน data/ ดูหมายเหตุข้อ 2.7)
 ```
 
@@ -413,11 +414,13 @@ void loop() {
 }
 ```
 
-**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกด + MQTT)
+**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกดเก็บลง NVS + NTP + MQTT)
 ```cpp
 #include <Arduino.h>
 #include <WiFi.h>
 #include <Wire.h>
+#include <Preferences.h>
+#include <time.h>
 #include <esp_now.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
@@ -438,18 +441,27 @@ void loop() {
 #define I2C_SDA   21
 #define I2C_SCL   22
 #define BMP_DEBUG 1         // 1 = พิมพ์ค่าความกดทุก 10 วินาที
+#define CLEAR_HIST_ON_BOOT 0   // ตั้งเป็น 1 แล้วอัปโหลดครั้งเดียวเพื่อล้างประวัติใน NVS (แล้วเปลี่ยนกลับเป็น 0)
 
 Adafruit_BMP280 bmp;        // ใช้ Wire
 bool  bmpOk = false;
 float pressureHpa = NAN;
 float bmpTempC = NAN;
 
-// ประวัติความกดอากาศ: เก็บ 1 ค่า (เฉลี่ย) ต่อ 5 นาที ย้อนหลัง 3 ชม. = 37 ค่า
-const int      HIST_N       = 37;
-const uint32_t HIST_STEP_MS = 5UL * 60UL * 1000UL;
-float histP[HIST_N];
-int   histCount = 0;        // จำนวนค่าที่มี (สูงสุด HIST_N)
-int   histHead  = 0;        // ตำแหน่งที่จะเขียนถัดไป
+// ---------- ประวัติความกด (เก็บลง NVS) ----------
+struct HistSample { uint32_t t; float p; };       // t = เวลา epoch (วินาที UTC), p = hPa
+const int      HIST_N         = 44;                // เก็บ ~3 ชม. 40 นาที ที่ 5 นาทีต่อค่า
+const uint32_t HIST_STEP_MS   = 5UL * 60UL * 1000UL;
+const uint32_t GAP_MAX_S      = 12UL * 60UL;       // ช่องว่างที่ยังนับว่าประวัติต่อเนื่อง (ทนการรีบูต 1 ครั้ง)
+const uint32_t MATCH_TOL_S    = 6UL * 60UL;        // ตัวอย่างที่ใช้เทียบ ต้องใกล้เวลาเป้าหมายไม่เกินนี้
+const uint32_t MIN_VALID_EPOCH = 1700000000UL;     // เวลาที่ต่ำกว่านี้ถือว่ายังไม่ซิงก์ NTP
+
+HistSample hist[HIST_N];
+int histCount = 0;          // จำนวนค่าที่มี
+int histHead  = 0;          // ตำแหน่งที่จะเขียนถัดไป
+
+struct HistStore { uint32_t magic; uint32_t n; HistSample s[HIST_N]; };
+const uint32_t HIST_MAGIC = 0xB0A10001UL;
 
 QueueHandle_t q;
 WiFiClient net;
@@ -466,6 +478,17 @@ void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   }
 }
 
+// ---------- เวลา (NTP) ----------
+bool timeValid() { return time(nullptr) > (time_t)MIN_VALID_EPOCH; }
+
+void startNtp() {
+  static bool started = false;
+  if (started || WiFi.status() != WL_CONNECTED) return;
+  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  started = true;
+  Serial.println("NTP: เริ่มซิงก์เวลา");
+}
+
 // ---------- ฝน ----------
 int readRainRaw() {
   long s = 0;
@@ -477,6 +500,100 @@ void updateRain() {
   rainRaw = readRainRaw();
   if (!rainState && rainRaw < RAIN_ON_BELOW) rainState = true;
   else if (rainState && rainRaw > RAIN_OFF_ABOVE) rainState = false;
+}
+
+// ---------- ประวัติความกด ----------
+void histPush(uint32_t t, float p) {
+  hist[histHead] = { t, p };
+  histHead = (histHead + 1) % HIST_N;
+  if (histCount < HIST_N) histCount++;
+}
+
+// i = 0 คือตัวอย่างที่เก่าที่สุด, i = histCount-1 คือใหม่ที่สุด
+HistSample histAt(int i) {
+  int idx = (histHead - histCount + i + 2 * HIST_N) % HIST_N;
+  return hist[idx];
+}
+
+void histSave() {
+  HistStore st;
+  memset(&st, 0, sizeof(st));
+  st.magic = HIST_MAGIC;
+  st.n = histCount;
+  for (int i = 0; i < histCount; i++) st.s[i] = histAt(i);
+  Preferences prefs;
+  prefs.begin("pressure", false);
+  prefs.putBytes("hist", &st, sizeof(st));
+  prefs.end();
+}
+
+void histLoad() {
+  Preferences prefs;
+  prefs.begin("pressure", false);
+  if (prefs.getBytesLength("hist") == sizeof(HistStore)) {
+    HistStore st;
+    prefs.getBytes("hist", &st, sizeof(st));
+    if (st.magic == HIST_MAGIC && st.n <= (uint32_t)HIST_N) {
+      histCount = 0;
+      histHead = 0;
+      for (uint32_t i = 0; i < st.n; i++) histPush(st.s[i].t, st.s[i].p);
+      Serial.printf("โหลดประวัติความกดจาก NVS: %d ค่า\n", histCount);
+    }
+  } else {
+    Serial.println("ยังไม่มีประวัติความกดใน NVS");
+  }
+  prefs.end();
+}
+
+void histClearStorage() {
+  Preferences prefs;
+  prefs.begin("pressure", false);
+  prefs.clear();
+  prefs.end();
+  Serial.println("ล้างประวัติความกดใน NVS แล้ว");
+}
+
+// ความกดตอนนี้ ลบ ความกดของตัวอย่างที่ใกล้เวลา (ตอนนี้ - ageS) ที่สุด
+// ไม่มีตัวอย่างใกล้พอ (ภายใน MATCH_TOL_S) หรือเวลายังไม่ซิงก์ -> NAN
+float histDelta(uint32_t ageS) {
+  if (!timeValid() || isnan(pressureHpa) || histCount == 0) return NAN;
+  uint32_t now = (uint32_t)time(nullptr);
+  if (now < ageS) return NAN;
+  uint32_t target = now - ageS;
+  int best = -1;
+  uint32_t bestDiff = 0xFFFFFFFFUL;
+  for (int i = 0; i < histCount; i++) {
+    uint32_t t = histAt(i).t;
+    uint32_t diff = (t > target) ? (t - target) : (target - t);
+    if (diff < bestDiff) { bestDiff = diff; best = i; }
+  }
+  if (best < 0 || bestDiff > MATCH_TOL_S) return NAN;
+  return pressureHpa - histAt(best).p;
+}
+
+// จำนวนนาทีที่ประวัติต่อเนื่องจนถึงตอนนี้ (ไม่มีช่องว่างเกิน GAP_MAX_S)
+int histContiguousMin() {
+  if (!timeValid() || histCount == 0) return 0;
+  uint32_t now = (uint32_t)time(nullptr);
+  uint32_t prev = now;
+  for (int i = histCount - 1; i >= 0; i--) {
+    uint32_t t = histAt(i).t;
+    if (t > prev) continue;                  // เวลาผิดปกติ ข้าม
+    if (prev - t > GAP_MAX_S) break;         // เจอช่องว่าง
+    prev = t;
+  }
+  return (int)((now - prev) / 60);
+}
+
+// พิมพ์ตัวอย่างทั้งหมดที่เก็บไว้ (ใช้ดูว่า NVS เก็บอะไรไว้) เรียกตอน NTP ซิงก์แล้ว
+void histDump() {
+  uint32_t now = (uint32_t)time(nullptr);
+  Serial.printf("--- ประวัติความกดที่เก็บไว้ %d ค่า ---\n", histCount);
+  for (int i = 0; i < histCount; i++) {
+    HistSample s = histAt(i);
+    Serial.printf("[%d] %.1f นาทีก่อน  p=%.2f hPa\n", i, (now - s.t) / 60.0f, s.p);
+  }
+  Serial.println("--- จบ ---");
 }
 
 // ---------- BMP280 ----------
@@ -497,22 +614,8 @@ bool initBmp() {
       }
     }
   }
-  Serial.println("BMP280 not found (เช็ก SDA=21 SCL=22 VCC=3V3 GND และ address 0x76/0x77)");
+  Serial.println("BMP280 not found (เช็ก SDA=21 SCL=22 VCC=3V3 GND CSB=3V3 SDO=GND)");
   return false;
-}
-
-void histPush(float p) {
-  histP[histHead] = p;
-  histHead = (histHead + 1) % HIST_N;
-  if (histCount < HIST_N) histCount++;
-}
-
-// ความกดล่าสุด ลบ ความกดเมื่อ k ช่วงก่อน (k x 5 นาที) ถ้ายังมีข้อมูลไม่พอคืน NAN
-float histDelta(int k) {
-  if (histCount <= k) return NAN;
-  int newest = (histHead - 1 + HIST_N) % HIST_N;
-  int older  = (histHead - 1 - k + 2 * HIST_N) % HIST_N;
-  return histP[newest] - histP[older];
 }
 
 // เรียกทุก ~10 วินาที
@@ -526,12 +629,15 @@ void updateBmp() {
 
   static float accSum = 0;
   static int   accN = 0;
-  static uint32_t lastPush = millis();
+  static uint32_t lastPush = 0;
   accSum += p; accN++;
-  if (millis() - lastPush >= HIST_STEP_MS && accN > 0) {
+  // เก็บลงประวัติทุก 5 นาที (ต้องซิงก์เวลาแล้ว เพื่อให้ตัวอย่างมีเวลาจริง)
+  if (millis() - lastPush >= HIST_STEP_MS && accN > 0 && timeValid()) {
     lastPush = millis();
-    histPush(accSum / accN);
+    histPush((uint32_t)time(nullptr), accSum / accN);
     accSum = 0; accN = 0;
+    histSave();
+    Serial.printf("HIST + p=%.2f n=%d (บันทึกลง NVS แล้ว)\n", p, histCount);
   }
 }
 
@@ -564,6 +670,11 @@ void setup() {
   Serial.begin(115200);
   delay(1000);
   pinMode(RAIN_DO_PIN, INPUT);
+
+#if CLEAR_HIST_ON_BOOT
+  histClearStorage();
+#endif
+  histLoad();
   bmpOk = initBmp();
 
   WiFi.mode(WIFI_STA);
@@ -579,8 +690,16 @@ void setup() {
 
 void loop() {
   connectWifi();
+  startNtp();
   connectMqtt();
   mqtt.loop();
+
+  static bool ntpReported = false;
+  if (!ntpReported && timeValid()) {
+    ntpReported = true;
+    Serial.printf("NTP OK epoch=%ld\n", (long)time(nullptr));
+    histDump();
+  }
 
   static uint32_t lastRain = 0, lastRainDbg = 0, lastBmp = 0, lastBmpTry = 0;
   uint32_t now = millis();
@@ -601,8 +720,9 @@ void loop() {
       lastBmp = now;
       updateBmp();
 #if BMP_DEBUG
-      Serial.printf("BMP280 p=%.2f hPa T=%.1f C hist=%d/%d dp1h=%.2f dp3h=%.2f\n",
-                    pressureHpa, bmpTempC, histCount, HIST_N, histDelta(12), histDelta(36));
+      Serial.printf("BMP280 p=%.2f hPa T=%.1f C hist=%d contiguous=%dmin dp1h=%.2f dp3h=%.2f\n",
+                    pressureHpa, bmpTempC, histCount, histContiguousMin(),
+                    histDelta(3600), histDelta(10800));
 #endif
     }
   } else if (now - lastBmpTry >= 30000) {   // ลองหา BMP280 ใหม่ทุก 30 วินาที
@@ -635,12 +755,14 @@ void loop() {
       d["pressure_hpa"] = roundf(pressureHpa * 100.0f) / 100.0f;
       d["bmp_t_c"]      = roundf(bmpTempC * 10.0f) / 10.0f;
     }
-    d["hist_min"] = (int)(histCount * (HIST_STEP_MS / 60000UL));   // ประวัติที่สะสมแล้ว (นาที)
-    float d1 = histDelta(12), d3 = histDelta(36);
+    d["hist_min"] = histContiguousMin();          // นาทีที่ประวัติต่อเนื่องจนถึงตอนนี้
+    float d1 = histDelta(3600), d3 = histDelta(10800);
+    d["dp1h_ok"] = !isnan(d1);                    // บอกว่า dp ใน Shadow "สด" หรือเป็นค่าเก่าค้าง
+    d["dp3h_ok"] = !isnan(d3);
     if (!isnan(d1)) d["dp1h_hpa"] = roundf(d1 * 100.0f) / 100.0f;
     if (!isnan(d3)) d["dp3h_hpa"] = roundf(d3 * 100.0f) / 100.0f;
 
-    char buf[384];
+    char buf[400];
     serializeJson(doc, buf);
     Serial.println(buf);
     if (mqtt.connected()) mqtt.publish("@shadow/data/update", buf);
@@ -649,9 +771,16 @@ void loop() {
 ```
 
 หมายเหตุ
-- `dp1h_hpa` / `dp3h_hpa` จะมีเมื่อสะสมประวัติครบ 1 / 3 ชม. หลังบูต (ประวัติอยู่ใน RAM จึงหายเมื่อรีบูต) ค่าที่เคยส่งไปแล้วจะค้างใน Shadow จนกว่าจะมีค่าใหม่ ให้ดู `hist_min` ประกอบเสมอ (ต้อง ≥ 60 สำหรับ dp1h และ ≥ 180 สำหรับ dp3h)
-- เปลี่ยนจากเดิม: ถ้า DHT22 อ่านพลาด ไม่ส่งฟิลด์นั้นแทนการส่ง `null` เพราะ schema ที่ประกาศ `type: number` อาจปฏิเสธ `null` (ค่าล่าสุดจะค้างใน Shadow)
-- gateway ส่งข้อมูลขึ้น cloud เฉพาะตอนที่ node ส่งแพ็กเก็ตมา ถ้า node ดับ ฝั่ง cloud จะไม่เห็นข้อมูลของ gateway ด้วย (ถ้าต้องการ heartbeat จาก gateway ค่อยเพิ่มภายหลัง)
+- ประวัติเป็นคู่ (เวลา, ความกด) บันทึกลง NVS ทุก 5 นาที และ `histDelta()` คิดตามเวลาจริง จึงข้ามการรีบูตได้ `dp1h_hpa` / `dp3h_hpa` จะมีเมื่อมีตัวอย่างที่อายุใกล้ 1 / 3 ชม. (คลาดเคลื่อนได้ ±6 นาที) ไม่เดาค่า
+- เปิด `histDump()` ตอน NTP ซิงก์ จะเห็นรายการตัวอย่างทั้งหมดที่เก็บไว้ใน Serial (NVS เปิดดูเป็นไฟล์ไม่ได้)
+- `dp1h_ok` / `dp3h_ok` ใน JSON บอกว่า `dp*_hpa` ใน Shadow สดหรือค่าเก่าค้าง (Shadow เก็บฟิลด์เดิมไว้ถ้าหยุดส่ง) ใช้ `hist_min` ประกอบ
+- ต้องมีอินเทอร์เน็ตเพื่อซิงก์ NTP ถ้ายังไม่ซิงก์ จะอ่านความกดต่อได้แต่ยังไม่เพิ่มประวัติ
+- อัปโหลดโค้ดปกติ (`-t upload`) ไม่แตะ NVS อย่าใช้ `erase` และอย่าเปิด `CLEAR_HIST_ON_BOOT` ถ้าไม่ต้องการล้างประวัติ
+- เขียน NVS ทุก 5 นาที (~288 ครั้ง/วัน) ประเมินจากสเปกทั่วไปว่าไม่เป็นปัญหาในช่วงเวลาของงานนี้ (ยังไม่ได้ทดสอบจริง)
+- `lost` เป็นตัวนับใน RAM เริ่มใหม่เมื่อ gateway รีบูต คิด packet delivery rate ต่อรอบที่ไม่รีบูต
+- ข้อความแรกหลังบูตอาจยังไม่มี `pressure_hpa` (อ่าน BMP280 ครั้งแรกหลังบูตประมาณ 10 วินาที)
+- gateway ส่งขึ้น cloud เฉพาะตอนที่ node ส่งแพ็กเก็ตมา ถ้า node ดับ ฝั่ง cloud จะไม่เห็นข้อมูลของ gateway ด้วย (ถ้าต้องการ heartbeat ค่อยเพิ่มภายหลัง)
+- เปลี่ยนจากเดิม: ถ้า DHT22 อ่านพลาด ไม่ส่งฟิลด์นั้นแทนการส่ง `null` เพราะ schema ที่ประกาศ `type: number` อาจปฏิเสธ `null`
 
 **ขั้นตอนอัปโหลด**
 1. อัปโหลด gateway ก่อน: `pio run -e gateway -t upload` แล้วเปิด `pio device monitor -e gateway` ดู `WiFi OK, channel=N`
@@ -672,26 +801,40 @@ void loop() {
 
 **Data Source ของ dashboard:** Type = Device, Device = gateway, Privileges = Read Shadow + Read Feed (เพิ่ม Write Shadow/Publish Message ตอนทำปุ่มสั่ง servo)
 
-**Schema สำหรับเก็บข้อมูลอนุกรมเวลา** (แท็บ Schema ของ Device) ข้อมูลย้อนหลังเริ่มสะสมตั้งแต่ตอนบันทึก schema
+**Schema สำหรับเก็บข้อมูลอนุกรมเวลา** (แท็บ Schema ของ Device) ตั้งแล้ว ข้อมูลย้อนหลังเริ่มสะสมตั้งแต่ตอนบันทึก schema
 ```json
 {
   "additionalProperties": true,
   "properties": {
-    "w_g":          { "type": "number", "operation": { "store": { "ttl": "7d" } } },
     "t_c":          { "type": "number", "operation": { "store": { "ttl": "7d" } } },
     "rh":           { "type": "number", "operation": { "store": { "ttl": "7d" } } },
+    "w_g":          { "type": "number", "operation": { "store": { "ttl": "7d" } } },
     "rain_raw":     { "type": "number", "operation": { "store": { "ttl": "7d" } } },
-    "pressure_hpa": { "type": "number", "operation": { "store": { "ttl": "30d" } } },
+    "lost":         { "type": "number", "operation": { "store": { "ttl": "7d" } } },
     "bmp_t_c":      { "type": "number", "operation": { "store": { "ttl": "7d" } } },
+    "hist_min":     { "type": "number", "operation": { "store": { "ttl": "7d" } } },
+    "pressure_hpa": { "type": "number", "operation": { "store": { "ttl": "30d" } } },
     "dp1h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
-    "dp3h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
-    "lost":         { "type": "number", "operation": { "store": { "ttl": "7d" } } }
+    "dp3h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } }
   }
 }
 ```
-- ใช้ `"additionalProperties": true` เพื่อไม่ให้ฟิลด์อื่น (`node_id`, `seq`, `rain`, `cloth`, `hist_min`) ถูกปฏิเสธ
+- ใช้ `"additionalProperties": true` เพื่อไม่ให้ฟิลด์อื่น (`node_id`, `seq`, `rain`, `cloth`, `dp1h_ok`, `dp3h_ok`) ถูกปฏิเสธ
 - เก็บความกดอากาศนานกว่า (30 วัน) เพื่อใช้เทียบกับข้อมูล Open-Meteo ตอนเทรนและทำรายงาน
-- ถ้าบันทึก schema แล้วข้อมูลหยุดเข้า Shadow ให้ลองลบ schema ชั่วคราวเพื่อดูว่า schema เป็นสาเหตุหรือไม่ (ชื่อฟิลด์หรือชนิดข้อมูลไม่ตรง)
+- gateway ส่งข้อมูลทุก ~5 วินาที ผมไม่ทราบโควตาการเก็บ Feed ของแผนฟรี ถ้าโดนจำกัดให้ลด `ttl` ของฟิลด์ที่ไม่สำคัญ (เก็บ `pressure_hpa`, `dp1h_hpa`, `dp3h_hpa` ไว้นานสุด)
+- ถ้าบันทึก schema แล้วข้อมูลหยุดเข้า Shadow ให้ลบ schema ชั่วคราวเพื่อดูว่า schema เป็นสาเหตุหรือไม่
+- กราฟ `dp1h_hpa` / `dp3h_hpa` บน NETPIE ว่างได้จนกว่าจะสะสมประวัติครบ 1 / 3 ชม. (ไม่ใช่ข้อผิดพลาด) และตัวเลขกราฟเริ่มต้น 0-4 เป็นค่าตั้งต้นตอนไม่มีข้อมูล
+
+**ตรวจว่าเก็บจริง** (PowerShell อิงรูปแบบ API ของ NETPIE ถ้าตอบ error ให้ตรวจเอกสาร)
+```powershell
+$id    = "ใส่ Client ID ของ gateway"
+$token = "ใส่ Token ของ gateway"
+$body  = @{
+  start_relative = @{ value = 30; unit = "minutes" }
+  metrics = @(@{ name = $id; tags = @{ attr = @("pressure_hpa") }; limit = 20 })
+} | ConvertTo-Json -Depth 6
+Invoke-RestMethod -Method Post -Uri "https://ds.netpie.io/feed/api/v1/datapoints/query" -Headers @{Authorization="Device ${id}:${token}"} -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 10
+```
 
 ### 2.6 เว็บ Next.js (โฟลเดอร์ drywiseversion2)
 
@@ -781,6 +924,8 @@ export async function GET() {
   hist_min?: number;   // นาทีของประวัติความกดที่สะสมแล้ว
   dp1h_hpa?: number;   // ความกดเปลี่ยนใน 1 ชม.
   dp3h_hpa?: number;   // ความกดเปลี่ยนใน 3 ชม.
+  dp1h_ok?: boolean;   // true = dp1h_hpa เป็นค่าสด (ไม่ใช่ค่าเก่าค้างใน Shadow)
+  dp3h_ok?: boolean;
 ```
 
 **แก้ app/page.tsx เล็กน้อย**
@@ -850,6 +995,7 @@ npm run dev      # เปิด http://localhost:3000
 | ค่าดิบ HX711 ค้างที่ 8388607 หรือ −8388608 | ค่าเต็มสเกล มักเกิดจากสายสัญญาณหลุด/ต่อผิด (E+/E−/A+/A−) |
 | baseline ของ load cell เปลี่ยนเป็นหมื่น count หลังขยับกลไก | ปกติ ให้พิมพ์ `t` (ไม่มีผ้า) แล้ว `p` (แขวนผ้า) ใหม่ทุกครั้งที่ขยับกลไกหรือยึด load cell ใหม่ |
 | `BMP280 not found` | เช็ก SDA=GPIO21, SCL=GPIO22, VCC=3V3, GND, address (0x76/0x77) และดูข้อ 2.12 |
+| ตัวอักษรเพี้ยน (����) ที่ต้นบางบรรทัดของ Serial Monitor | พบเป็นครั้งคราว (ประมาณ 3 ครั้งใน ~30 บรรทัดที่เก็บไว้) ข้อมูลที่ส่งขึ้น cloud ไม่เสีย (`seq` ต่อเนื่อง `lost` = 0) สงสัยสาย/พอร์ต USB-Serial ลองเปลี่ยนสายสั้นแบบมีขาข้อมูลและพอร์ตอื่น ถ้ามีบอร์ดรีเซ็ตหรือ brownout ด้วยให้เช็กไฟ |
 
 **ล้าง Shadow (PowerShell)**
 ```powershell
@@ -967,41 +1113,63 @@ bool sendDiscord(const char *text) {
 />
 ```
 
-### 2.12 BMP280: ความกดอากาศ + ประวัติ 3 ชม. (ใช้ทำนายฝน)
+### 2.12 BMP280: ความกดอากาศ + ประวัติ 3 ชม. เก็บลง NVS (ใช้ทำนายฝน)
 
 **ทำไมต้องมี:** ความกดอากาศที่ลดลงเป็นสัญญาณล่วงหน้าของฝน (เซนเซอร์ฝนรู้หลังฝนตกแล้ว) โมเดล AI ใช้ฟีเจอร์ "ความกดเปลี่ยนใน 1 ชม. และ 3 ชม." จึงต้องสะสมประวัติบนบอร์ด
 
-**การต่อสาย (gateway, I2C)**
+**การต่อสาย (gateway, I2C) โมดูล 6 ขา**
 
-| ขาบน BMP280 | ESP32 gateway |
+| ขาบน BMP280 | ESP32 gateway | หมายเหตุ |
+|---|---|---|
+| VCC | 3V3 | |
+| GND | GND | |
+| SDA | GPIO21 | |
+| SCL | GPIO22 | |
+| CSB | 3V3 | ต่อ 3V3 = โหมด I2C (ต่อ GND จะเป็นโหมด SPI และ I2C ใช้ไม่ได้) |
+| SDO | GND | กำหนด address = 0x76 (ต่อ 3V3 = 0x77) อย่าปล่อยลอย |
+
+- โค้ดลองทั้ง address 0x76 และ 0x77 และ chip ID 0x58/0x56/0x57 (BMP280) หรือ 0x60 (BME280) ให้เอง ถ้าได้ BME280 ก็ใช้ได้ (ไม่ใช้ค่าความชื้น)
+- ไลบรารี `adafruit/Adafruit BMP280 Library` (อยู่ใน `lib_deps` ของ env `gateway` แล้ว)
+- **ตำแหน่งติดตั้ง:** ให้อากาศเข้าถึงตัวเซนเซอร์ (กล่องปิดสนิทจะวัดความกดเปลี่ยนไม่ได้ ต้องเจาะรู) ห่างจาก ESP32/regulator ที่ร้อน ไม่โดนลมแรง ห่างจากน้ำ
+
+**ผลทดสอบ (26 พ.ย. 2026, ภายในห้อง, เปิดทิ้งไว้)**
+
+| รายการ | ผลที่เห็น |
 |---|---|
-| VCC | **3V3** |
-| GND | GND |
-| SDA | GPIO21 |
-| SCL | GPIO22 |
+| ตรวจพบเซนเซอร์ | `BMP280 OK addr=0x76 chip=0x58` |
+| ความกดสัมบูรณ์ | 1005.07–1005.32 hPa (อยู่ในช่วงปกติ) |
+| ความนิ่งระยะสั้น | แกว่งราว ±0.02 hPa ภายในไม่กี่นาที ขยับราว 0.1 hPa ในรอบครึ่งชั่วโมง |
+| อุณหภูมิจาก BMP280 | 29.7–30.5 °C เทียบ DHT22 29.8–29.9 °C (ต่างกันไม่เกิน ~0.6 °C ตัว BMP280 อยู่ใกล้ ESP32 ที่อุ่น จึงใช้ DHT22 เป็นหลัก) |
+| ประวัติสะสม | `hist` เพิ่มทีละ 1 ค่าทุก 5 นาที, `contiguous` นับนาทีต่อเนื่อง |
+| ประวัติข้ามการรีบูต | กด EN แล้วขึ้น `โหลดประวัติความกดจาก NVS: 3 ค่า` และ `contiguous=13min` (นับต่อจากเดิม) |
+| เวลา NTP | `NTP OK epoch=1795685068` ตรงกับเวลาจริง (26 พ.ย. 2026 ประมาณ 16:24 น. เวลาไทย) |
+| การส่งขึ้น cloud | Shadow มี `pressure_hpa`, `bmp_t_c`, `hist_min`, `dp1h_ok`, `dp3h_ok` และ `seq` ต่อเนื่อง `lost` = 0 |
 
-- โมดูล 6 ขา (มี CSB, SDO): CSB ต่อ 3V3 (โหมด I2C) ถ้าบอร์ดไม่ได้ดึงไว้ให้ SDO ต่อ GND = address 0x76, ต่อ 3V3 = 0x77 อย่าปล่อย SDO ลอย โค้ดลองทั้ง 0x76 และ 0x77 ให้เอง
-- โมดูลที่เขียน **BME280** (มีความชื้นด้วย) ก็ใช้ได้ โค้ดลอง chip ID 0x60 ให้ (ไม่ใช้ค่าความชื้น) ส่วนโมดูลที่ขายเป็น BME280 แต่เป็น BMP280 จริงก็พบได้บ่อย โค้ดจะพิมพ์ chip ID ให้เห็น
-- ไลบรารี `adafruit/Adafruit BMP280 Library` (ใส่ใน `lib_deps` ของ env `gateway` แล้ว; BusIO และ Unified Sensor ติดตั้งให้เอง)
-- **ตำแหน่งติดตั้ง:** ต้องให้อากาศเข้าถึงตัวเซนเซอร์ (กล่องที่ปิดสนิทจะวัดความกดเปลี่ยนไม่ได้ ต้องเจาะรู), อยู่ห่างจาก ESP32/regulator ที่ร้อน, ไม่โดนลมแรง, ห่างจากน้ำ
+ยังไม่ได้เทียบความกดสัมบูรณ์กับ Open-Meteo `surface_pressure` ของพื้นที่เดียวกัน (คาดว่าต่างกัน 1–2 hPa ซึ่งไม่เป็นปัญหาเพราะโมเดลใช้เฉพาะค่าที่เปลี่ยนไป)
 
-**ขั้นตอนทดสอบ**
-1. ต่อสาย แล้วอัปโหลด gateway (`pio run -e gateway -t upload`) เปิด Serial Monitor
-2. ควรเห็น `BMP280 OK addr=0x76 chip=0x58` (address/chip อาจต่างตามโมดูล) และทุก 10 วินาที `BMP280 p=... hPa T=... C hist=...`
-3. **ตรวจความสมเหตุสมผล:** ความกดควรอยู่ราว 1000–1020 hPa ที่ระดับน้ำทะเลและพื้นที่ต่ำ อุณหภูมิจาก BMP280 ควรใกล้เคียง DHT22 (ต่างกันไม่กี่องศา) ลองเทียบกับค่าความกดจากแอปสภาพอากาศ/Open-Meteo `surface_pressure` ของพื้นที่เดียวกัน ต่างกันได้ราว 1–2 hPa (ค่าสัมบูรณ์ตามดาต้าชีตทั่วไปคลาดเคลื่อนราว ±1 hPa และจุดอ้างอิงความสูงต่างกัน) ไม่ต้องกังวล เพราะโมเดลใช้ **ค่าที่เปลี่ยนไป (trend)** เป็นหลัก
-4. `hist=` จะเพิ่มทุก 5 นาที เมื่อ hist ถึง 13 จะมี `dp1h` และเมื่อถึง 37 (ประมาณ 3 ชม.) จะมี `dp3h`
-5. ดูใน NETPIE Shadow ว่ามี `pressure_hpa`, `bmp_t_c`, `hist_min` (และ `dp1h_hpa`, `dp3h_hpa` เมื่อครบเวลา) เว็บมี Tile "ความกดอากาศ" รอไว้แล้ว จะขึ้นค่าเอง
-6. ตั้ง Schema ให้เก็บประวัติ (ข้อ 2.5) เพื่อให้ได้ข้อมูลความกดจริงไว้เทียบกับ Open-Meteo และใช้ตอน replay
+**หลักการเก็บประวัติ (เวอร์ชัน NVS + NTP)**
+- ทุก 5 นาที เก็บ (เวลา epoch, ความกดเฉลี่ย) ลง RAM และบันทึกลง NVS ทันที ตอนบูตโหลดกลับมา
+- `dp1h` / `dp3h` = ความกดตอนนี้ − ความกดของตัวอย่างที่ใกล้เวลา (ตอนนี้ − 1 หรือ 3 ชม.) ที่สุด ต้องห่างเป้าหมายไม่เกิน 6 นาที ไม่งั้นไม่ส่งค่า (ไม่เดา)
+- `hist_min` = จำนวนนาทีที่ประวัติต่อเนื่องจนถึงตอนนี้ (ช่องว่างระหว่างตัวอย่างไม่เกิน 12 นาที `GAP_MAX_S`)
+- ส่ง `dp1h_ok` / `dp3h_ok` ทุกครั้งเพื่อบอกว่าค่าใน Shadow สดหรือค้าง
+- เวลาที่คาดว่า `dp1h` / `dp3h` จะมีค่า: ราว 1 ชม. และ 3 ชม. หลังมีตัวอย่างแรกในประวัติ (ก่อนหน้านั้นขึ้น `nan` และ `dp*_ok: false` ซึ่งปกติ)
+
+**วิธีดูว่า NVS เก็บอะไรไว้:** NVS เปิดดูเป็นไฟล์ไม่ได้ ดูผ่าน Serial Monitor ของ gateway
+- ตอนบูต: `โหลดประวัติความกดจาก NVS: N ค่า` (เปิดมอนิเตอร์ค้างไว้ก่อนกด EN)
+- ทุก 10 วินาที: `BMP280 p=... hist=N contiguous=Mmin ...`
+- ตอน NTP ซิงก์: `histDump()` พิมพ์ตัวอย่างทั้งหมดและอายุเป็นนาที
+- ใน Shadow: `hist_min`
+- ล้างประวัติ: ตั้ง `CLEAR_HIST_ON_BOOT 1` อัปโหลดครั้งเดียวแล้วเปลี่ยนกลับเป็น 0
 
 **ข้อควรรู้**
-- ประวัติอยู่ใน RAM ของ gateway ถ้ารีบูต/ไฟดับ ต้องสะสมใหม่ ~3 ชม. ก่อนจะมี `dp3h` จึงควรเปิดเครื่องทิ้งไว้ก่อนวันเดโมและวันทดสอบ (ถ้าต้องการให้ข้ามการรีบูตได้ ค่อยเพิ่มการบันทึกลง NVS/LittleFS ภายหลัง)
-- ความกดอากาศบริเวณเขตร้อนมีการขึ้นลงตามเวลาของวันอยู่แล้วราว 1–2 hPa ต่อวัน (ประมาณจากความรู้ทั่วไป ยังไม่ได้ยืนยันกับข้อมูลพื้นที่) โมเดลจึงต้องมีฟีเจอร์ "ชั่วโมงของวัน" ด้วย ตามแผนข้อ 4.6
+- ความกดอากาศเขตร้อนมีการขึ้นลงตามชั่วโมงของวันอยู่แล้วราว 1–2 hPa ต่อวัน (ประมาณจากความรู้ทั่วไป ยังไม่ได้ยืนยันกับข้อมูลพื้นที่) โมเดลจึงต้องมีฟีเจอร์ "ชั่วโมงของวัน" ด้วย
 - ความกดจากเซนเซอร์เป็นความกดที่สถานี (station pressure) จึงตรงกับ `surface_pressure` ของ Open-Meteo มากกว่า `pressure_msl`
-- baseline if-else เพื่อเทียบกับโมเดล: เช่น "ความกดลด > X hPa ใน 3 ชม. และความชื้นสูง -> เสี่ยงฝน" ตั้ง X จากข้อมูลย้อนหลัง
+- WiFi channel ของ hotspot เปลี่ยนได้เอง (เคยเป็น 1 แล้วเป็น 11) ถ้าข้อมูลจาก node หยุดมา ให้เช็ก `WIFI_CH` ใน node เทียบกับ `channel=` ที่ gateway พิมพ์
+- baseline if-else เพื่อเทียบกับโมเดล: "ความกดลด > X hPa ใน 3 ชม. และความชื้นสูง -> เสี่ยงฝน" (สคริปต์ใน `ml/` หาค่า X และเกณฑ์ความชื้นจากข้อมูลให้)
 
 **ถ้า `BMP280 not found`**
-- เช็กสาย SDA/SCL ไม่สลับกัน และ VCC เป็น 3V3 (โมดูลบางรุ่นเขียน VIN/5V ซึ่งมี regulator แต่ยังจ่าย 3V3 ได้)
-- ลองสแกน I2C (โค้ดสั้น ๆ ชั่วคราวใน `setup()` ของ gateway)
+- เช็ก SDA/SCL ไม่สลับ, VCC เป็น 3V3, CSB ต่อ 3V3, SDO ต่อ GND
+- ลองสแกน I2C ชั่วคราวใน `setup()` ก่อน `initBmp()`
 ```cpp
   Wire.begin(21, 22);
   for (uint8_t a = 1; a < 127; a++) {
@@ -1009,7 +1177,17 @@ bool sendDiscord(const char *text) {
     if (Wire.endTransmission() == 0) Serial.printf("I2C device at 0x%02X\n", a);
   }
 ```
-ถ้าไม่เห็นอุปกรณ์เลย แปลว่าสาย/ไฟมีปัญหา ถ้าเห็น 0x76 หรือ 0x77 แต่ไลบรารีไม่รับ แปลว่าอาจเป็นชิปรุ่นอื่น (บอกผมพร้อมข้อความที่เห็น)
+ถ้าไม่เห็นอุปกรณ์เลย แปลว่าสายหรือไฟมีปัญหา ถ้าเห็น 0x76 หรือ 0x77 แต่ไลบรารีไม่รับ อาจเป็นชิปรุ่นอื่น
+
+### 2.13 สรุปผลทดสอบเซนเซอร์และสิ่งที่ยังต้องเก็บเป็น metric
+
+| เซนเซอร์ | ผลที่ทดสอบแล้ว | สิ่งที่ควรบันทึกเพิ่มเพื่อใส่รายงาน |
+|---|---|---|
+| DHT22 (node) | ค่าจริง ใกล้เคียง BMP280 (ต่างไม่เกิน ~0.6 °C) | เทียบกับเทอร์โมมิเตอร์/ไฮโกรมิเตอร์อ้างอิง (mean/min/max) |
+| Load cell + HX711 (node) | ผ้าทำให้ค่าดิบลดราว 37,000 count นอยส์ sd ~19–38 count ตรวจ มี/ไม่มีผ้าได้บนโต๊ะ | แขวน/เอาผ้าออกสลับ 20 ครั้ง นับว่า `cloth` ตรงความจริงกี่ครั้ง และเวลาที่สถานะเปลี่ยน (หลังขึ้นโครงจริง) |
+| เซนเซอร์ฝน (gateway) | แห้ง `rain_raw` ~4095 / เปียกตรวจเจอและขึ้น `rain` ตามจริง (รายงานจากการทดสอบด้วยมือ ยังไม่มีตัวเลข) | หยดน้ำ 10 ครั้ง นับว่าตรวจเจอกี่ครั้ง และเวลาจากหยดน้ำถึง `rain` เป็น true (จับเวลาจาก timestamp ใน Serial) |
+| BMP280 (gateway) | ความกดนิ่ง ±0.02 hPa ประวัติข้ามการรีบูต NTP ถูกต้อง | เทียบ `surface_pressure` ของ Open-Meteo พื้นที่เดียวกัน; (ไม่บังคับ) ยกบอร์ดสูง ~1 เมตร ค่าควรลดราว 0.1 hPa |
+| ESP-NOW node -> gateway | `lost` = 0 ใน log ที่ตรวจ (ช่วงสั้น) | คำนวณ packet delivery rate จากการรันต่อเนื่องหลายชั่วโมง และเวลา sensor -> dashboard |
 
 ---
 
@@ -1042,11 +1220,10 @@ bool sendDiscord(const char *text) {
 
 ### 4.1 ของที่ต้องใช้เพิ่ม (BOM ที่เหลือ)
 
-มีแล้ว: ESP32 ×2, DHT22, เซนเซอร์ฝน, Load cell 1 kg + HX711
+มีแล้ว: ESP32 ×2, DHT22, เซนเซอร์ฝน, Load cell 1 kg + HX711, BMP280
 
 | อุปกรณ์ | จำนวน | ใช้ทำอะไร | หมายเหตุ |
 |---|---|---|---|
-| BMP280 (I2C, แบบ 3.3 V) | 1 | ความกดอากาศที่ gateway | ต้องสะสมประวัติ 3 ชม. จึงควรได้ก่อน (ถ้าได้ BME280 ก็ใช้ได้) |
 | KY-018 (photoresistor) | 1 | แสงที่ gateway (เซนเซอร์ชนิดที่ 5) | ถ้ายังไม่มี |
 | สายจั๊มเปอร์, breadboard 2 อัน, สาย USB ที่ส่งข้อมูลได้ | ตามต้องการ | ต่อวงจร | |
 | ตาชั่งดิจิทัลครัว | 1 | เก็บ metric ความแม่นยำ (ไม่บังคับแล้ว สำหรับตรวจ มี/ไม่มีผ้า) | |
@@ -1078,7 +1255,7 @@ bool sendDiscord(const char *text) {
 - (ทำถ้ามีเวลา) heartbeat ของ gateway เพื่อให้เห็นสถานะแม้ node ดับ และเก็บประวัติความกดลง NVS ให้ข้ามการรีบูต
 
 **AI**
-- ดาวน์โหลดข้อมูลรายชั่วโมงย้อนหลังจาก Open-Meteo, สร้างฟีเจอร์และ label, เทรน MLP เล็ก, แปลงเป็น TFLite int8 (หรือ export น้ำหนักเป็นอาร์เรย์ C), ใส่ gateway
+- (สคริปต์พร้อมแล้วใน `ml/` ข้อ 4.6) ดาวน์โหลดข้อมูลรายชั่วโมงย้อนหลังจาก Open-Meteo, สร้างฟีเจอร์และ label, เทรน MLP เล็ก, แปลงเป็น TFLite int8 (หรือ export น้ำหนักเป็นอาร์เรย์ C), ใส่ gateway
 - ทำ baseline แบบ if-else และเทียบ precision/recall
 
 **Cloud / เว็บ**
@@ -1090,18 +1267,20 @@ bool sendDiscord(const char *text) {
 
 ### 4.3 ทำอะไรเป็นอย่างต่อไป (ลำดับถัดไปทันที)
 
-1. **ต่อ BMP280 และเปิดทิ้งไว้เลย** เพื่อเริ่มสะสมประวัติและข้อมูลจริง (ข้อ 2.12) พร้อมตั้ง Schema ให้เก็บความกดลง cloud
-2. **ตั้ง Discord webhook** และให้ gateway แจ้งเตือนเมื่อเซนเซอร์ฝนตรวจพบน้ำ (ข้อ 2.10)
-3. **เริ่มดึงข้อมูล Open-Meteo และเทรนโมเดลทำนายฝนรุ่นแรก** ด้วย Python
-4. **แยก FreeRTOS tasks + ISR** ของเซนเซอร์ฝนใน gateway
-5. เพิ่ม KY-018 (ถ้ามีของ) เพื่อให้เซนเซอร์ครบ 5 ชนิด
-6. **ตัดสินใจเรื่องโครง servo/ตะเกียบ** (ตัวเลือกข้อ 4.10, 4.11) ภายในสัปดาห์นี้ เพราะต้องมีเวลาทดสอบกลไกและ field test
+1. **รันสคริปต์ใน `ml/`:** ดึงข้อมูล Open-Meteo แล้วเทรนรุ่นแรก ดูผลเทียบ baseline และดูเกณฑ์ ON/OFF ที่ได้ (ข้อ 4.6)
+2. **ตรวจว่า `dp1h_ok` / `dp3h_ok` เป็น true แล้ว** (ปล่อย gateway ทำงานต่อ อย่า `erase` และอย่าเปิด `CLEAR_HIST_ON_BOOT`)
+3. **เก็บ metric ที่ยังไม่ได้บันทึก** (ข้อ 2.13): เซนเซอร์ฝน 10 ครั้ง, ความถูกต้องการตรวจผ้า, เทียบความกดกับ Open-Meteo, packet delivery rate
+4. **ตั้ง Discord webhook** และให้ gateway แจ้งเตือนเมื่อเซนเซอร์ฝนตรวจพบน้ำ (ข้อ 2.10)
+5. **แยก FreeRTOS tasks + ISR** ของเซนเซอร์ฝนใน gateway
+6. ใส่ `rain_model.h` ใน gateway เมื่อเทรนได้แล้ว (ต้องคำนวณชั่วโมงท้องถิ่นจาก NTP ด้วย)
+7. เพิ่ม KY-018 (ถ้ามีของ) เพื่อให้เซนเซอร์ครบ 5 ชนิด
+8. **ตัดสินใจเรื่องโครง servo/ตะเกียบ** (ตัวเลือกข้อ 4.10, 4.11) ให้เร็ว เพราะต้องมีเวลาทดสอบกลไกและ field test
 
 ### 4.4 แผนตามวัน (ถึง 8 ธ.ค.)
 
 | ช่วง | งาน |
 |---|---|
-| 24–26 พ.ย. | ต่อ BMP280 และเปิดสะสมข้อมูล; ตั้ง Schema/กราฟ; Discord + ISR ฝน; ดึง Open-Meteo และเทรนโมเดลรุ่นแรก; KY-018; ยืนยันหน้าเว็บกับข้อมูลจริง; ล้าง Shadow |
+| 24–27 พ.ย. | ✅ BMP280 + ประวัติ NVS/NTP, Schema/กราฟ, ทดสอบเซนเซอร์ฝน/load cell; ◐ สคริปต์ Open-Meteo + เทรน (รันกับข้อมูลจริง); ต่อ: Discord + ISR ฝน, KY-018, ยืนยันหน้าเว็บ, ล้าง Shadow |
 | 27–30 พ.ย. | ขึ้นโครงราว (servo + ตะเกียบ + ยึด load cell) แล้วตั้งเกณฑ์ผ้าใหม่; e-stop; ทดสอบ servo; แยก FreeRTOS tasks |
 | 1–3 ธ.ค. | ใส่โมเดลใน gateway; ต่อ closed loop (ISR ฝน, p_rain, hysteresis, timeout); MQTT TLS; **เริ่ม field test ≥24 ชม. ไม่ช้ากว่า 3 ธ.ค.** |
 | 4–6 ธ.ค. | ทดสอบ failure (Wi-Fi หลุด, ถอดเซนเซอร์, ไฟดับ, servo ติดขัด); วัด metrics ซ้ำ; รายงาน/สไลด์/วิดีโอ 3–5 นาที; peer evaluation; จองคิวนำเสนอ |
@@ -1130,10 +1309,55 @@ bool sendDiscord(const char *text) {
 6. ฤดูนี้ฝนน้อย: ตอนเดโมจำลองฝนด้วยสเปรย์ที่ raindrop (ทดสอบ ISR) และใช้โหมด replay ป้อนความกดอากาศช่วงก่อนฝนตกจริงให้โมเดล บอกตรง ๆ ในรายงานว่าเป็นการจำลอง
 7. ทำ baseline แบบ if-else แล้วเทียบ precision/recall (ใช้ตอบ Q&A ว่าทำไมต้องใช้ AI: เซนเซอร์ฝนรู้หลังฝนตกแล้ว โมเดลทำนายก่อนตก)
 
+#### สถานะและสคริปต์ใน `ml/` (ทำแล้ว ยังไม่ได้รันกับข้อมูลจริง)
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `ml/fetch_openmeteo.py` | ดึงข้อมูลรายชั่วโมง (`temperature_2m`, `relative_humidity_2m`, `surface_pressure`, `precipitation`) จาก Open-Meteo Historical Weather API (`/v1/archive`) ย้อนหลัง 3 ปี เขตเวลา Asia/Bangkok บันทึกเป็น CSV |
+| `ml/train_rain_model.py` | สร้างฟีเจอร์ แบ่งข้อมูลตามเวลา (train 70% / val 15% / test 15%) เทรน MLP (16, 8) เทียบ baseline เลือกเกณฑ์ ON/OFF จาก validation และ export `rain_model.h` + `report.md` + `metrics.json` |
+| `ml/requirements.txt`, `ml/README.md` | ไลบรารีที่ใช้และขั้นตอนรัน |
+
+**วิธีรัน (PowerShell)**
+```powershell
+cd C:\Embedded\Project\ProjectEmbeded\ml
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe fetch_openmeteo.py --lat 13.75 --lon 100.50
+.venv\Scripts\python.exe train_rain_model.py --plots
+```
+ค่า `--lat/--lon` ตั้งต้นเป็นกรุงเทพฯ ตอนกลาง ให้เปลี่ยนเป็นพิกัดที่ติดตั้งจริง (ข้อมูลเป็นกริดราว 9–10 กม. จึงไม่ต้องเป๊ะ) ข้อมูลล่าสุดของ archive มาช้าราว 5 วัน สคริปต์จึงจบที่ "วันนี้ − 7 วัน"
+
+**ฟีเจอร์ (เรียงตามลำดับที่ต้องส่งเข้า `rain_predict()`)**
+
+| ฟีเจอร์ | มาจากไหนบนบอร์ด |
+|---|---|
+| `dp1h`, `dp3h` | BMP280 + ประวัติใน NVS (`histDelta(3600)`, `histDelta(10800)`) |
+| `t_c`, `rh` | DHT22 (ผ่าน node) |
+| `hour_sin`, `hour_cos` | ชั่วโมงเวลาท้องถิ่นจาก NTP: `sin/cos(2π·h/24)` |
+
+label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไม่ใช้ความกดสัมบูรณ์เป็นฟีเจอร์ (BMP280 กับกริดต่างกันได้ 1–2 hPa) และไม่ใช้ `rain_now` ตามค่าเริ่มต้น เพราะ AI ต้องทำนายก่อนฝนตก (ใช้ `--use-rain-now` ถ้าต้องการเทียบ)
+
+**ผลลัพธ์ใน `ml/out/`:** `rain_model.h` (น้ำหนัก + `rain_predict()` + `RAIN_P_ON` / `RAIN_P_OFF`), `report.md` (ตารางเทียบ baseline ผลที่แต่ละเกณฑ์ ความสำคัญฟีเจอร์ วางลงรายงานได้), `metrics.json`, `model.joblib`, กราฟ PR/calibration
+
+**ใส่ใน gateway**
+1. ก๊อป `ml/out/rain_model.h` ไปไว้ที่ `include/` แล้ว `#include "rain_model.h"`
+2. ตั้งเวลาท้องถิ่น: `configTime(7 * 3600, 0, "pool.ntp.org", "time.google.com")` แล้วอ่านชั่วโมงด้วย `localtime_r` (ประวัติความกดใช้ epoch UTC ไม่กระทบ)
+3. ประกอบฟีเจอร์ `float x[RAIN_N_FEATURES] = {dp1h, dp3h, t_c, rh, hour_sin, hour_cos};` แล้ว `float p = rain_predict(x);`
+4. ทำนายเฉพาะเมื่อ `dp1h_ok` และ `dp3h_ok` เป็น true และมี `t_c`/`rh` ถ้าไม่ครบ ให้งดทำนาย (ใช้เซนเซอร์ฝน/ISR อย่างเดียว) และไม่ส่ง `p_rain`
+5. ใช้ `RAIN_P_ON` / `RAIN_P_OFF` จากไฟล์ที่ export เป็นเกณฑ์ตัดสิน ไม่ใช่ 0.6 / 0.3 ตายตัว (ฝนเป็นเหตุการณ์ที่เกิดไม่บ่อย ความน่าจะเป็นที่โมเดลให้มักต่ำกว่าเกณฑ์ในแผนเดิม)
+
+**สถานะการทดสอบ:** ผมทดสอบแล้วว่าสคริปต์รันจบและ C header ให้ผลตรงกับ sklearn (ต่างกัน < 1e-7) ด้วยข้อมูลจำลองในเครื่องของผู้ช่วย แต่ **ยังไม่ได้รันกับข้อมูล Open-Meteo จริง** (เครือข่ายของผู้ช่วยเข้า Open-Meteo ไม่ได้) ผลความแม่นยำจริงจึงยังไม่รู้ ต้องรันบนเครื่องคุณ
+
+**ข้อจำกัดที่ต้องเขียนในรายงาน**
+- ข้อมูลเทรนเป็น reanalysis ไม่ใช่เกจวัดฝน และไม่ใช่ข้อมูลจากเซนเซอร์ของเราเอง
+- DHT22 บนบอร์ดมักอ่านอุณหภูมิสูง/ความชื้นต่ำกว่าอากาศจริงเล็กน้อย (domain shift) ควรเทียบกับข้อมูลที่เก็บเองใน NETPIE
+- ประเมินแยกเฉพาะชั่วโมงที่ "ตอนนี้ยังไม่ตก" (กรณีที่ต้องทำนายล่วงหน้าจริง) เพราะรวมทั้งหมดจะดูดีเกินจริงจากฝนที่ตกต่อเนื่อง
+- ตอนเดโมจำลองฝนด้วยสเปรย์ + replay และต้องบอกตรง ๆ ในรายงาน
+
 ### 4.7 ลอจิกควบคุม
 - ISR ฝน -> เข้าที่ร่มทันที (ไม่ผ่านโมเดล)
-- P(ฝน) > 0.6 และมีผ้าบนราว (`cloth` = true) -> เข้าที่ร่ม + แจ้งเตือน
-- P < 0.3 ต่อเนื่อง ~10 นาที ไม่มีฝน และแสงพอ -> ออกไปตาก
+- P(ฝน) ≥ `RAIN_P_ON` (จากสคริปต์เทรน ค่าตั้งต้นในแผนเดิมคือ 0.6) และมีผ้าบนราว (`cloth` = true) -> เข้าที่ร่ม + แจ้งเตือน
+- P < `RAIN_P_OFF` (แผนเดิม 0.3) ต่อเนื่อง ~10 นาที ไม่มีฝน และแสงพอ -> ออกไปตาก
 - รออย่างน้อย 5 นาทีก่อนสลับตำแหน่งแต่ละครั้ง (hysteresis)
 - e-stop ISR -> หยุด servo ทันที
 - servo หมุนช้า ๆ ทีละองศา มี timeout ถ้านานเกินกำหนดให้หยุดและแจ้งเตือน (M7)
@@ -1146,7 +1370,7 @@ bool sendDiscord(const char *text) {
 | `t_c`, `rh` | DHT22 (node) | ✅ |
 | `w_g` (กรัมโดยประมาณ), `cloth` | load cell (node) | ✅ |
 | `rain`, `rain_raw` | เซนเซอร์ฝน (gateway) | ✅ |
-| `pressure_hpa`, `bmp_t_c`, `hist_min`, `dp1h_hpa`, `dp3h_hpa` | BMP280 (gateway) | ◐ รอต่อและทดสอบ |
+| `pressure_hpa`, `bmp_t_c`, `hist_min`, `dp1h_hpa`, `dp3h_hpa`, `dp1h_ok`, `dp3h_ok` | BMP280 (gateway) | ✅ (`dp*_hpa` มีเมื่อสะสมครบเวลา) |
 | `light_raw` | KY-018 | ☐ |
 | `p_rain` (0–1), `rack_pos` (`"sun"` / `"shade"`) | AI / servo | ☐ |
 
@@ -1192,11 +1416,11 @@ bool sendDiscord(const char *text) {
 
 | ข้อ | เป้าหมาย | สถานะ |
 |---|---|---|
-| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, KY-018 | ◐ ใช้งานได้ 3 ชนิด (load cell + DHT22 ที่ node, ฝนที่ gateway) เหลือ BMP280 และ KY-018 ที่ gateway |
+| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, KY-018 | ◐ ใช้งานได้ 4 ชนิด (load cell + DHT22 ที่ node, ฝน + BMP280 ที่ gateway) เหลือ KY-018 |
 | M2 | Actuator ≥1 (เช่น servo) | ☐ (รอตัดสินใจกลไก ข้อ 4.10) |
 | M3 | Node -> Gateway | ✅ ESP-NOW |
 | M4 | AI closed loop (ทำนายฝน -> actuator) | ☐ |
-| M5 | Cloud + Dashboard | ◐ ขึ้น NETPIE dashboard แล้ว ควรตั้ง Schema ให้เก็บข้อมูลดิบย้อนหลังเพื่อให้ชัดว่าเป็น cloud storage |
+| M5 | Cloud + Dashboard | ✅ ขึ้น NETPIE dashboard และตั้ง Schema ให้เก็บข้อมูลอนุกรมเวลาแล้ว (ดูกราฟ `pressure_hpa` ได้) |
 | M6 | Notification: Discord webhook (LINE Notify ปิดบริการแล้ว) | ☐ |
 | M7 | Safety: DC เท่านั้น, timeout, e-stop, แยกน้ำจากอิเล็กทรอนิกส์, แบตมี protection | ☐ |
 | M8 | Git ของทุกคน | ◐ |
