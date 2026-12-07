@@ -115,6 +115,7 @@ void loop() {
     d["node_id"] = m.node_id;
     d["seq"]     = m.seq;
     d["w_g"]     = m.w_g;
+    if (m.cloth != 255) d["cloth"] = (m.cloth == 1);
     if (isnan(m.t_c)) d["t_c"] = nullptr; else d["t_c"] = m.t_c;
     if (isnan(m.rh))  d["rh"]  = nullptr; else d["rh"]  = m.rh;
     d["rain"]     = rainState;
