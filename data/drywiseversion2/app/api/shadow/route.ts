@@ -4,7 +4,7 @@ import type { ApiResponse, Reading } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const NETPIE_SHADOW_URL = "https://api.netpie.io/v2/device/shadow/data";
-const NUMERIC_FIELDS = ["w_g", "t_c", "rh", "light_raw"] as const;
+const NUMERIC_FIELDS = ["w_g", "t_c", "rh", "lux"] as const;
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });

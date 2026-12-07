@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import MetricCard from "@/components/MetricCard";
+import CommandConsole from "@/components/CommandConsole";
+import type { ReplyInfo } from "@/components/CommandConsole";
 import {
   AlertIcon,
   CheckCircleIcon,
@@ -22,19 +24,16 @@ const MAX_POINTS = 60;
 const STALE_MS = 15000;
 
 // เกณฑ์ตามลอจิกควบคุมในโน้ตโปรเจกต์
-const RAIN_HIGH = 0.6; // เข้าที่ร่ม
-const RAIN_LOW = 0.3; // ออกไปตากได้
+const RAIN_HIGH = 0.31; // เข้าที่ร่ม
+const RAIN_LOW = 0.15; // ออกไปตากได้
 
 type Point = { t: number; r: Reading };
-
-function lightLabel(raw: number) {
-  return `${Math.round((raw / 4095) * 100)}%`;
-}
 
 export default function Home() {
   const [points, setPoints] = useState<Point[]>([]);
   const [source, setSource] = useState<"netpie" | "mock" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reply, setReply] = useState<ReplyInfo | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const lastSeq = useRef<number | null>(null);
 
@@ -48,6 +47,19 @@ export default function Home() {
         if (!alive) return;
         setSource(json.source);
         setError(null);
+        const d = json.data;
+        if (typeof d.reply_id === "number" && typeof d.reply === "string") {
+          setReply((prev) =>
+            prev?.id === d.reply_id
+              ? prev
+              : {
+                  id: d.reply_id as number,
+                  from: d.reply_from ?? "gateway",
+                  cmd: d.reply_cmd ?? "",
+                  text: d.reply as string,
+                },
+          );
+        }
         // NETPIE shadow คืนค่าล่าสุดเสมอ: เก็บจุดใหม่เฉพาะเมื่อ seq เปลี่ยน
         if (json.data.seq !== lastSeq.current) {
           lastSeq.current = json.data.seq;
@@ -73,6 +85,8 @@ export default function Home() {
   const r = latest?.r;
   const age = latest ? now - latest.t : null;
   const stale = age !== null && age > STALE_MS && source === "netpie";
+  // p_rain ใน Shadow อาจเป็นค่าเก่าค้าง: แสดงเฉพาะเมื่อ gateway บอกว่าทำนายได้ในรอบล่าสุด
+  const pRain = r?.ai_ready === true ? r.p_rain : undefined;
   const hasWeight = r !== undefined && r.w_g !== null && r.w_g >= 0;
   const down = error !== null || stale;
 
@@ -94,6 +108,11 @@ export default function Home() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
+          {r?.ai_test === true && (
+            <span className="rounded-full bg-warn-bg px-3 py-1.5 text-warn-fg">
+              AI: ค่าจำลอง
+            </span>
+          )}
           {source === "mock" && (
             <span className="rounded-full bg-warn-bg px-3 py-1.5 text-warn-fg">
               ข้อมูลจำลอง
@@ -163,12 +182,16 @@ export default function Home() {
         />
         <MetricCard
           label="ความสว่าง"
-          value={r?.light_raw !== undefined ? lightLabel(r.light_raw) : "–"}
-          unit={r?.light_raw !== undefined ? `raw ${r.light_raw}` : "ไม่มี KY-018"}
+          value={
+            r?.lux !== undefined
+              ? Math.round(r.lux).toLocaleString("en-US")
+              : "–"
+          }
+          unit={r?.lux !== undefined ? "lux" : "ไม่มี BH1750"}
           color="var(--light)"
           icon={<SunIcon />}
-          history={series((x) => x.light_raw)}
-          hint="KY-018"
+          history={series((x) => x.lux)}
+          hint="BH1750"
           digits={0}
         />
         <MetricCard
@@ -185,6 +208,12 @@ export default function Home() {
 
       <div className="mt-4 grid gap-4 md:grid-cols-3">
         <Tile
+          title="ผ้าบนราว"
+          icon={<WeightIcon />}
+          value={r?.cloth === undefined ? "รอเซนเซอร์" : r.cloth ? "มีผ้า" : "ไม่มีผ้า"}
+          muted={r?.cloth === undefined}
+        />
+        <Tile
           title="ความกดอากาศ"
           icon={<GaugeIcon />}
           value={
@@ -199,25 +228,24 @@ export default function Home() {
           title="โอกาสฝน (AI)"
           icon={<CloudRainIcon />}
           value={
-            r?.p_rain !== undefined
-              ? `${Math.round(r.p_rain * 100)}%`
-              : "รอโมเดล"
+            pRain !== undefined
+              ? `${Math.round(pRain * 100)}%`
+              : r?.ai_ready === false
+                ? "AI ยังไม่พร้อม"
+                : "รอโมเดล"
           }
-          muted={r?.p_rain === undefined}
+          muted={pRain === undefined}
         >
-          {r?.p_rain !== undefined && <RainMeter p={r.p_rain} />}
+          {pRain !== undefined && <RainMeter p={pRain} />}
+          {pRain !== undefined && r?.ai_test === true && (
+            <p className="mt-2 text-xs text-warn-fg">ค่าจำลอง ไม่ใช่เซนเซอร์จริง</p>
+          )}
         </Tile>
 
         <Tile
           title="ตำแหน่งราว"
           icon={r?.rack_pos === "shade" ? <UmbrellaIcon /> : <SunIcon />}
-          value={
-            r?.rack_pos === "shade"
-              ? "ใต้ที่ร่ม"
-              : r?.rack_pos === "sun"
-                ? "นอกชายคา"
-                : "รอ servo"
-          }
+          value={rackLabel(r?.rack_pos)}
           muted={r?.rack_pos === undefined}
         />
         <Tile
@@ -232,6 +260,13 @@ export default function Home() {
         </Tile>
       </div>
 
+      <CommandConsole
+        reply={reply}
+        online={!down}
+        rackPos={r?.rack_pos}
+        rackMode={r?.rack_mode}
+      />
+
       <footer className="mt-6 flex flex-wrap justify-between gap-2 text-xs text-muted">
         <span>
           seq {r?.seq ?? "–"} ·{" "}
@@ -245,6 +280,24 @@ export default function Home() {
       </footer>
     </main>
   );
+}
+
+// gateway ส่ง rack_pos ได้ 5 ค่า (ไม่ใช่แค่ sun/shade)
+function rackLabel(pos: Reading["rack_pos"]): string {
+  switch (pos) {
+    case "shade":
+      return "ใต้ที่ร่ม";
+    case "sun":
+      return "นอกชายคา";
+    case "moving":
+      return "กำลังหมุน";
+    case "estop":
+      return "E-STOP";
+    case "unknown":
+      return "ตำแหน่งไม่แน่นอน";
+    default:
+      return "รอ servo";
+  }
 }
 
 function Tile({
@@ -279,11 +332,11 @@ function Tile({
   );
 }
 
-// แถบโอกาสฝน พร้อมเครื่องหมายเกณฑ์ 30% / 60% จากลอจิกควบคุม
+// แถบโอกาสฝน พร้อมเครื่องหมายเกณฑ์ 15% / 31% จากลอจิกควบคุม (ค่าเดียวกับ RAIN_HIGH / RAIN_LOW ด้านบน)
 function RainMeter({ p }: { p: number }) {
   const pct = Math.round(p * 100);
   const state =
-    p > RAIN_HIGH
+    p >= RAIN_HIGH
       ? { text: "เข้าที่ร่ม", cls: "bg-bad-bg text-bad-fg", bar: "var(--bad-fg)" }
       : p < RAIN_LOW
         ? { text: "ตากได้", cls: "bg-ok-bg text-ok-fg", bar: "var(--ok-fg)" }
