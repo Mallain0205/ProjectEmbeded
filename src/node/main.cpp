@@ -11,7 +11,7 @@
 #define DHT_PIN 27
 #define HX_DT   25
 #define HX_SCK  26
-#define WIFI_CH 11   // ต้องตรงกับ channel ที่ gateway พิมพ์ออกมา
+#define WIFI_CH 6   // ต้องตรงกับ channel ที่ gateway พิมพ์ออกมา
 
 // broadcast ไปก่อน ภายหลังค่อยเปลี่ยนเป็น MAC จริงของ gateway
 uint8_t GW_MAC[] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};

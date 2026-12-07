@@ -1,7 +1,7 @@
 # DryWise: ราวตากผ้าหมุนหนีฝน (Prototype)
 
 โน๊ตโปรเจกต์ Embedded System (CEDT) Final Project 2026
-อัปเดตล่าสุด: 27 พ.ย. 2026 (เหลือเวลา 11 วันถึงวันนำเสนอ 8 ธ.ค.)
+อัปเดตล่าสุด: 5 ธ.ค. 2026 (เสาร์) เหลือเวลา 3 วันถึงวันนำเสนอและวันส่งงาน อังคาร 8 ธ.ค.
 
 ---
 
@@ -29,22 +29,33 @@
 | หัวข้อ DryWise, Proposal, Checkpoint video | ✅ | ส่งครบแล้ว |
 | PlatformIO โปรเจกต์เดียว 2 env (node / gateway) | ✅ | บอร์ด ESP32 DevKit ปกติ 2 ตัว (`esp32dev`) |
 | Node: DHT22 -> ESP-NOW (มี node_id, seq) | ✅ | |
-| Node: Load cell 1 kg + HX711 ตรวจ "มีผ้า/ไม่มีผ้า" | ◐ | ทำงานบนโต๊ะแล้ว (ผ้าทำให้ค่าดิบลดราว 37,000 count, นอยส์ sd ~19–38 count) **เกณฑ์สุดท้ายจะตั้งใหม่หลังติดตั้งกับโครง/servo/ตะเกียบ** ดูข้อ 2.11 |
-| Gateway: เซนเซอร์ฝน + MQTT ไป NETPIE | ✅ | ทดสอบแล้ว: ตอนแห้ง `rain_raw` ~4095 ตอนเปียกตรวจเจอ (ยังไม่ได้เก็บตัวเลขเป็น metric: ดูข้อ 2.13) |
-| NETPIE Dashboard แสดงข้อมูลจาก gateway | ✅ | |
-| Gateway: BMP280 + ประวัติความกด 3 ชม. เก็บลง NVS + NTP | ✅ | ทำงานแล้ว ประวัติข้ามการรีบูตได้ (ข้อ 2.12) `dp1h` / `dp3h` เริ่มมีค่าเมื่อสะสมครบเวลา |
-| เว็บ Next.js + TypeScript | ◐ | มีโครงหน้าและ `/api/shadow` ดึงจาก NETPIE ฝั่ง server ยืนยันว่าแสดงค่าจริงทั้งหน้า |
-| ล้างข้อมูลจำลองเก่าใน Shadow (`light_raw`, `sim`) | ◐ | ตรวจว่าไม่มีฟิลด์ค้าง |
-| Device Schema + กราฟย้อนหลัง (เก็บข้อมูลอนุกรมเวลา) | ✅ | ตั้งแล้ว กราฟ `pressure_hpa` มีข้อมูลไหลเข้า ส่วน `dp1h_hpa` / `dp3h_hpa` ว่างจนกว่าจะสะสมครบ 1 / 3 ชม. |
-| KY-018 (แสง) | ☐ | |
-| Servo + กลไกราว + e-stop | ☐ | **พักไว้ก่อน เก็บเป็นตัวเลือก** (ข้อ 4.10, 4.11) |
-| AI ทำนายฝน (รันบน gateway) | ◐ | สคริปต์ดึงข้อมูล Open-Meteo + เทรน + export C header พร้อมแล้ว (โฟลเดอร์ `ml/` ข้อ 4.6) ยังไม่ได้รันกับข้อมูลจริง และยังไม่ได้ใส่ใน gateway |
-| Discord แจ้งเตือน (M6) ผ่าน webhook | ☐ | ดูข้อ 2.10 |
+| Node: Load cell 1 kg + HX711 ตรวจ "มีผ้า/ไม่มีผ้า" | ◐ | ทำงานบนโต๊ะแล้ว (ผ้าทำให้ค่าดิบลดราว 37,000 count, นอยส์ sd ~19–38 count) เกณฑ์สุดท้ายต้องตั้งใหม่หลังติดตั้งกับโครงจริง (ข้อ 2.11) |
+| Gateway: เซนเซอร์ฝน + MQTT ไป NETPIE | ✅ | ทดสอบแล้วว่าแห้ง/เปียกตรวจเจอ (ยังไม่ได้เก็บตัวเลขเป็น metric ข้อ 2.13) |
+| Gateway: BMP280 + ประวัติความกด 3 ชม. เก็บลง NVS + NTP | ✅ | ประวัติข้ามการรีบูตได้ และจัดการช่องว่าง 8.1 วันที่บอร์ดดับได้ถูกต้องบนบอร์ดจริง (ข้อ 2.12, 2.14) |
+| NETPIE Dashboard + Device Schema + กราฟย้อนหลัง | ✅ | ต้องเพิ่ม `p_rain` ใน Schema (ข้อ 2.5) |
+| **โมเดล AI ทำนายฝน (เทรนจากข้อมูล Open-Meteo จริง)** | ✅ | รันแล้ว 2 รอบ แบ่งแบบบล็อก ROC-AUC 0.799 ใช้เป็นต้นแบบ ความกดช่วยน้อย (ข้อ 4.6) |
+| **AI บน gateway (`rain_ai.h` + `main.cpp`)** | ◐ | รันบนบอร์ดแล้ว: โหลดโมเดล, เวลาไทยจาก NTP, ทำนาย 441 µs, ส่ง `p_rain`/`shade_advice` ขึ้น NETPIE แต่ **ยังไม่เคยทำนายด้วยค่าจริง** เพราะประวัติความกดยังไม่ครบ ~3 ชม. (ข้อ 2.14) |
+| Replay ข้อมูลฝนสำหรับเดโม (ป้อนฟีเจอร์ชั่วโมงก่อนฝนตกจริง) | ☐ | `fake` ป้อนได้แค่ dp1h/dp3h/rh ยังไม่พอทำให้ AI สั่งเข้าที่ร่ม (ข้อ 2.14) |
+| เซนเซอร์แสง (ชนิดที่ 5 ของ M1) | ☐ | ตัดสินใจซื้อ BH1750 (BH1750FVI/GY-302) ยังไม่ได้ต่อ (ข้อ 2.15) |
+| **Servo + กลไกราว + e-stop (M2, M4, M7)** | ☐ | **เส้นทางวิกฤต** ยังไม่ได้ทำ ตอนนี้ AI ส่งได้แค่ "คำแนะนำ" (ข้อ 4.11) |
+| **Discord แจ้งเตือน (M6)** | ☐ | **เส้นทางวิกฤต** (ข้อ 2.10) |
 | FreeRTOS tasks / ISR / TLS (E1/E2/E5) | ☐ | ตอนนี้ใช้ queue + Arduino loop |
+| เว็บ Next.js + TypeScript | ◐ | ต้องแก้ `types.ts` และเกณฑ์ใน `page.tsx` ให้ตรงกับโมเดล (ข้อ 2.14) |
 | Deploy Vercel | ☐ | ทางเลือก ยังไม่ตัดสินใจ |
-| Git: commit ของทุกคน + ไม่มี secrets | ◐ | |
+| Git: commit ของทุกคน + ไม่มี secrets | ◐ | ตรวจก่อนส่ง (M8) |
+| Field test ต่อเนื่อง ≥24 ชม. | ☐ | ต้องเริ่มไม่ช้ากว่าเที่ยง 6 ธ.ค. (ข้อ 4.4) |
+| Metrics ≥3 อย่างด้วยข้อมูลจริง | ◐ | มีผลโมเดลแล้ว ขาด PDR / uptime / latency / ความแม่นยำเซนเซอร์ (ข้อ 6) |
+| รายงาน ≤10 หน้า, สไลด์, วิดีโอ 3–5 นาที, peer evaluation, จองคิวนำเสนอ | ☐ | |
 
-เซนเซอร์ที่ใช้งานได้แล้วมี **4 ชนิด** (DHT22 + load cell ที่ node, ฝน + BMP280 ที่ gateway) เหลือ KY-018 อีกตัวจะครบ 5 ชนิดตามเกณฑ์ M1
+เซนเซอร์ที่ใช้งานได้แล้วมี **4 ชนิด** (DHT22 + load cell ที่ node, ฝน + BMP280 ที่ gateway) เหลือเซนเซอร์แสงอีกตัวจะครบ 5 ชนิดตามเกณฑ์ M1
+
+**เส้นทางวิกฤตใน 3 วันสุดท้าย (ขาดแล้วโดนหักหรือเสียคะแนนก้อนใหญ่)**
+1. **Actuator + ปิดลูป AI -> actuator (M2, M4)** พร้อม e-stop/timeout (M7) ตอนนี้ยังไม่มีอะไรหมุนจริง
+2. **Discord (M6)**
+3. **เซนเซอร์แสง (M1)** ให้ครบ 5 ชนิด
+4. **Git (M8):** commit ของทุกคน และไม่มี secrets
+5. **Field test ≥24 ชม.** (Field Testing ระดับ 2 จาก 3 คะแนน) และ **metrics ≥3 อย่าง** (4 คะแนน)
+6. **ชุดส่งงานวันที่ 8 ธ.ค.:** รายงาน สไลด์ วิดีโอ โค้ด + ลิงก์ Git peer evaluation และจองคิวนำเสนอ
 
 ---
 
@@ -146,6 +157,9 @@ lib_deps =
     adafruit/Adafruit BMP280 Library
 upload_port = COM6
 monitor_port = COM6
+monitor_filters = send_on_enter
+monitor_echo = yes
+monitor_eol = LF
 ```
 
 - เปลี่ยน COM5/COM6 ให้ตรงกับบอร์ดจริง (Device Manager -> Ports หรือ PlatformIO -> Devices)
@@ -414,7 +428,93 @@ void loop() {
 }
 ```
 
-**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกดเก็บลง NVS + NTP + MQTT)
+**include/rain_ai.h** (ตัวห่อโมเดล: ประกอบฟีเจอร์ + hysteresis ไม่พึ่ง Arduino ทดสอบบนคอมได้)
+```cpp
+#pragma once
+// ตัวห่อโมเดลทำนายฝน (ไม่พึ่ง Arduino จึงทดสอบบนคอมได้)
+//  1) predict()  ประกอบฟีเจอร์ตามลำดับเดียวกับตอนเทรน แล้วเรียก rain_predict() จาก rain_model.h
+//  2) step()     แปลงความน่าจะเป็นเป็นคำแนะนำ "ควรเข้าที่ร่มหรือไม่" แบบ hysteresis
+// ต้องใช้คู่กับ rain_model.h ที่สร้างจาก ml/train_rain_model.py (ไม่ใช้ --use-rain-now)
+#include <stdint.h>
+#include <math.h>
+#include "rain_model.h"
+
+#ifndef RAIN_AI_PI
+#define RAIN_AI_PI 3.14159265358979f
+#endif
+
+// ลำดับฟีเจอร์ที่เทรน: dp1h, dp3h, t_c, rh, hour_sin, hour_cos
+static_assert(RAIN_N_FEATURES == 6, "rain_model.h ต้องมี 6 ฟีเจอร์ (dp1h, dp3h, t_c, rh, hour_sin, hour_cos)");
+
+class RainAi {
+ public:
+  // on/off = เกณฑ์ความน่าจะเป็น, offHoldMs = ต้องต่ำกว่า off ต่อเนื่องนานเท่านี้ถึงจะออกไปตาก
+  void begin(float on, float off, uint32_t offHoldMs) {
+    on_ = on;
+    off_ = off;
+    offHoldMs_ = offHoldMs;
+    advice_ = false;
+    timing_ = false;
+    since_ = 0;
+  }
+
+  // hourLocal = ชั่วโมงเวลาท้องถิ่น 0-24 (ทศนิยมได้ เช่น 14.5 = 14:30)
+  // คืน false ถ้าฟีเจอร์ตัวใดเป็น NaN
+  bool predict(float dp1h, float dp3h, float t_c, float rh, float hourLocal, float *pOut) const {
+    if (pOut == nullptr) return false;
+    if (isnan(dp1h) || isnan(dp3h) || isnan(t_c) || isnan(rh) || isnan(hourLocal)) return false;
+    const float a = 2.0f * RAIN_AI_PI * hourLocal / 24.0f;
+    const float x[RAIN_N_FEATURES] = {dp1h, dp3h, t_c, rh, sinf(a), cosf(a)};
+    const float p = rain_predict(x);
+    if (isnan(p)) return false;
+    *pOut = p;
+    return true;
+  }
+
+  // เรียกทุกครั้งที่ทำนาย (หรือไม่มีผลทำนาย) คืนค่าคำแนะนำปัจจุบัน (true = ควรอยู่ที่ร่ม)
+  //  - ฝนตกจริง (rainWet)      -> อยู่ที่ร่มทันที
+  //  - p >= on                 -> เข้าที่ร่มทันที
+  //  - p < off หรือไม่มีผลทำนาย -> เริ่มนับเวลา ต้องต่อเนื่องครบ offHoldMs ถึงจะออกไปตาก
+  //  - off <= p < on           -> คงสถานะเดิม (รีเซ็ตตัวจับเวลา)
+  bool step(uint32_t nowMs, bool pValid, float p, bool rainWet) {
+    const bool valid = pValid && !isnan(p);
+    if (rainWet || (valid && p >= on_)) {
+      advice_ = true;
+      timing_ = false;
+      return advice_;
+    }
+    const bool low = !valid || p < off_;
+    if (low) {
+      if (advice_) {
+        if (!timing_) {
+          timing_ = true;
+          since_ = nowMs;
+        } else if ((uint32_t)(nowMs - since_) >= offHoldMs_) {
+          advice_ = false;
+          timing_ = false;
+        }
+      }
+    } else {
+      timing_ = false;
+    }
+    return advice_;
+  }
+
+  bool advice() const { return advice_; }
+  float on() const { return on_; }
+  float off() const { return off_; }
+
+ private:
+  float on_ = 0.5f, off_ = 0.25f;
+  uint32_t offHoldMs_ = 600000UL;
+  bool advice_ = false;
+  bool timing_ = false;
+  uint32_t since_ = 0;
+};
+```
+
+**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกดเก็บลง NVS + NTP + AI ทำนายฝน + MQTT)
+ถ้าไม่มี `include/rain_model.h` โค้ดนี้คอมไพล์ได้ แต่ปิดส่วน AI (`HAVE_RAIN_MODEL 0`)
 ```cpp
 #include <Arduino.h>
 #include <WiFi.h>
@@ -429,10 +529,21 @@ void loop() {
 #include "messages.h"
 #include "secrets.h"
 
+// ---------- โมเดลทำนายฝน (ถ้าไม่มี include/rain_model.h จะคอมไพล์ได้ แต่ปิดส่วน AI) ----------
+#if defined(__has_include)
+#  if __has_include("rain_model.h")
+#    include "rain_ai.h"
+#    define HAVE_RAIN_MODEL 1
+#  endif
+#endif
+#ifndef HAVE_RAIN_MODEL
+#  define HAVE_RAIN_MODEL 0
+#endif
+
 // ---------- เซนเซอร์ฝน ----------
 #define RAIN_AO_PIN 35      // AO ของโมดูลฝน (ADC1)
 #define RAIN_DO_PIN 25      // DO (เตรียมไว้ทำ ISR)
-#define RAIN_DEBUG  1       // 1 = พิมพ์ค่าดิบทุก 1 วินาที ใช้ตอน calibrate
+#define RAIN_DEBUG  0       // 1 = พิมพ์ค่าดิบทุก 1 วินาที ใช้ตอน calibrate
 // ค่า raw ยิ่งต่ำยิ่งเปียก (ปรับตามผล calibrate)
 #define RAIN_ON_BELOW   2500   // ต่ำกว่านี้ = ฝน
 #define RAIN_OFF_ABOVE  3000   // สูงกว่านี้ = แห้ง (ช่องว่างกันค่ากระพริบ)
@@ -440,8 +551,19 @@ void loop() {
 // ---------- BMP280 (I2C) ----------
 #define I2C_SDA   21
 #define I2C_SCL   22
-#define BMP_DEBUG 1         // 1 = พิมพ์ค่าความกดทุก 10 วินาที
+#define BMP_DEBUG 0         // 1 = พิมพ์ค่าความกดทุก 10 วินาที
 #define CLEAR_HIST_ON_BOOT 0   // ตั้งเป็น 1 แล้วอัปโหลดครั้งเดียวเพื่อล้างประวัติใน NVS (แล้วเปลี่ยนกลับเป็น 0)
+
+// ---------- AI ทำนายฝน ----------
+#define AI_DEBUG        1                          // 1 = พิมพ์ผลทำนายทุกครั้ง
+#define AI_PERIOD_MS    60000UL                    // ทำนายทุก 1 นาที
+#define AI_OFF_HOLD_MS  (10UL * 60UL * 1000UL)     // ต้องต่ำกว่า OFF ต่อเนื่องนานเท่านี้ถึงจะออกไปตาก
+#define NODE_FRESH_MS   30000UL                    // ค่า t/rh จาก node ต้องใหม่กว่านี้
+#define FAKE_MS         (15UL * 60UL * 1000UL)     // ค่าจำลองสำหรับทดสอบ/เดโมมีอายุเท่านี้
+#define TZ_OFFSET_S     (7 * 3600)                 // เวลาไทย UTC+7 (ไม่มี DST) ใช้คำนวณชั่วโมงของวัน
+// ชดเชยค่า DHT22 ก่อนป้อนโมเดล (ค่าที่ใช้ = ค่าที่อ่านได้ + offset) ตั้งหลังเทียบกับ Open-Meteo
+#define DHT_T_OFFSET    0.0f                       // เช่น DHT22 อ่านสูงไป 1.0 °C ให้ตั้ง -1.0
+#define DHT_RH_OFFSET   0.0f
 
 Adafruit_BMP280 bmp;        // ใช้ Wire
 bool  bmpOk = false;
@@ -470,6 +592,25 @@ PubSubClient mqtt(net);
 int  rainRaw = 4095;
 bool rainState = false;
 
+// ---------- สถานะ AI ----------
+#if HAVE_RAIN_MODEL
+RainAi rainAi;
+#endif
+bool     aiReady = false;       // true = ทำนายได้ในรอบล่าสุด
+float    aiP = NAN;             // ความน่าจะเป็นที่ฝนจะตกในชั่วโมงถัดไป
+bool     aiAdvice = false;      // คำแนะนำจาก AI (hysteresis)
+uint32_t aiUs = 0;              // เวลาที่ rain_predict() ใช้ (ไมโครวินาที)
+float    lastD1 = NAN, lastD3 = NAN, lastT = NAN, lastRh = NAN, lastHour = NAN;   // ฟีเจอร์ล่าสุด (ไว้พิมพ์)
+
+// ค่าล่าสุดจาก node (ใช้เป็นฟีเจอร์ t_c, rh)
+float    nodeT = NAN, nodeRh = NAN;
+uint32_t nodeMs = 0;
+
+// ค่าจำลองสำหรับทดสอบ/เดโม (สั่งผ่าน Serial: fake <dp1h> <dp3h> [rh])
+bool     fakeOn = false;
+float    fakeDp1 = NAN, fakeDp3 = NAN, fakeRh = NAN;
+uint32_t fakeUntil = 0;
+
 void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   if (len == sizeof(Msg)) {
     Msg m;
@@ -484,9 +625,18 @@ bool timeValid() { return time(nullptr) > (time_t)MIN_VALID_EPOCH; }
 void startNtp() {
   static bool started = false;
   if (started || WiFi.status() != WL_CONNECTED) return;
-  configTime(0, 0, "pool.ntp.org", "time.google.com");
+  configTime(TZ_OFFSET_S, 0, "pool.ntp.org", "time.google.com");   // time() ยังเป็น UTC, localtime_r ได้เวลาไทย
   started = true;
   Serial.println("NTP: เริ่มซิงก์เวลา");
+}
+
+// ชั่วโมงเวลาท้องถิ่น 0-24 (ทศนิยมได้) คืน NAN ถ้ายังไม่ซิงก์เวลา
+float hourLocal() {
+  if (!timeValid()) return NAN;
+  time_t now = time(nullptr);
+  struct tm t;
+  localtime_r(&now, &t);
+  return t.tm_hour + t.tm_min / 60.0f + t.tm_sec / 3600.0f;
 }
 
 // ---------- ฝน ----------
@@ -641,6 +791,101 @@ void updateBmp() {
   }
 }
 
+// ---------- AI ทำนายฝน ----------
+// เรียกทุก AI_PERIOD_MS (และทันทีหลังสั่ง fake) ประกอบฟีเจอร์ -> rain_predict() -> hysteresis
+void aiTick() {
+#if HAVE_RAIN_MODEL
+  uint32_t now = millis();
+  if (fakeOn && (int32_t)(now - fakeUntil) >= 0) {
+    fakeOn = false;
+    Serial.println("AI: ค่าจำลอง (fake) หมดเวลา กลับไปใช้ค่าจริง");
+  }
+
+  float d1 = fakeOn ? fakeDp1 : histDelta(3600);
+  float d3 = fakeOn ? fakeDp3 : histDelta(10800);
+  bool fresh = (nodeMs != 0) && ((uint32_t)(now - nodeMs) <= NODE_FRESH_MS);
+  float t  = fresh ? nodeT + DHT_T_OFFSET : NAN;
+  float rh = fresh ? nodeRh + DHT_RH_OFFSET : NAN;
+  if (fakeOn && !isnan(fakeRh)) rh = fakeRh;
+  float h = hourLocal();
+
+  float p = NAN;
+  uint32_t t0 = micros();
+  bool ok = rainAi.predict(d1, d3, t, rh, h, &p);
+  aiUs = micros() - t0;
+
+  aiReady = ok;
+  aiP = ok ? p : NAN;
+  aiAdvice = rainAi.step(now, ok, p, rainState);
+  lastD1 = d1; lastD3 = d3; lastT = t; lastRh = rh; lastHour = h;
+
+#if AI_DEBUG
+  if (ok) {
+    Serial.printf("AI%s p=%.3f (ON %.2f OFF %.2f) advice=%d | dp1h=%.2f dp3h=%.2f t=%.1f rh=%.1f hour=%.2f | %u us\n",
+                  fakeOn ? " [FAKE]" : "", p, rainAi.on(), rainAi.off(), (int)aiAdvice,
+                  d1, d3, t, rh, h, (unsigned)aiUs);
+  } else {
+    Serial.printf("AI ยังไม่พร้อม: dp1h=%s dp3h=%s node=%s time=%s | advice=%d\n",
+                  isnan(d1) ? "ยังไม่มี" : "ok", isnan(d3) ? "ยังไม่มี" : "ok",
+                  fresh ? "ok" : "ไม่มีข้อมูลใหม่", isnan(h) ? "ยังไม่ซิงก์" : "ok", (int)aiAdvice);
+  }
+#endif
+#endif
+}
+
+#if HAVE_RAIN_MODEL
+// แยกคำจากข้อความ (คั่นด้วยช่องว่าง)
+static int splitWords(const String &s, String *out, int maxN) {
+  int n = 0, i = 0, len = s.length();
+  while (i < len && n < maxN) {
+    while (i < len && s[i] == ' ') i++;
+    if (i >= len) break;
+    int j = i;
+    while (j < len && s[j] != ' ') j++;
+    out[n++] = s.substring(i, j);
+    i = j;
+  }
+  return n;
+}
+#endif
+
+// คำสั่งทาง Serial: ai | fake <dp1h> <dp3h> [rh] | fake off
+void handleSerial() {
+  if (!Serial.available()) return;
+  String cmd = Serial.readStringUntil('\n');
+  cmd.trim();
+  if (cmd.length() == 0) return;
+#if HAVE_RAIN_MODEL
+  String w[5];
+  int n = splitWords(cmd, w, 5);
+  if (w[0] == "ai") {
+    Serial.printf("AI ล่าสุด: ready=%d p=%.3f advice=%d | dp1h=%.2f dp3h=%.2f t=%.1f rh=%.1f hour=%.2f | fake=%d\n",
+                  (int)aiReady, aiP, (int)aiAdvice, lastD1, lastD3, lastT, lastRh, lastHour, (int)fakeOn);
+  } else if (w[0] == "fake") {
+    if (n >= 2 && w[1] == "off") {
+      fakeOn = false;
+      Serial.println("fake: ปิดแล้ว");
+      aiTick();
+    } else if (n >= 3) {
+      fakeDp1 = w[1].toFloat();
+      fakeDp3 = w[2].toFloat();
+      fakeRh = (n >= 4) ? w[3].toFloat() : NAN;
+      fakeOn = true;
+      fakeUntil = millis() + FAKE_MS;
+      Serial.printf("fake: dp1h=%.2f dp3h=%.2f rh=%s นาน %lu นาที (ข้อมูลที่ส่งขึ้น cloud จะติด ai_test=true)\n",
+                    fakeDp1, fakeDp3, n >= 4 ? w[3].c_str() : "ตามจริง", (unsigned long)(FAKE_MS / 60000UL));
+      aiTick();
+    } else {
+      Serial.println("usage: fake <dp1h> <dp3h> [rh]  เช่น fake -1.5 -3.0 85   หรือ fake off");
+    }
+  } else {
+    Serial.println("คำสั่ง: ai = ดูผลทำนายล่าสุด | fake <dp1h> <dp3h> [rh] = ป้อนค่าจำลอง | fake off");
+  }
+#else
+  Serial.println("ยังไม่มี include/rain_model.h จึงปิดส่วน AI");
+#endif
+}
+
 // ---------- Wi-Fi / MQTT ----------
 void connectWifi() {
   if (WiFi.status() == WL_CONNECTED) return;
@@ -677,11 +922,19 @@ void setup() {
   histLoad();
   bmpOk = initBmp();
 
+#if HAVE_RAIN_MODEL
+  rainAi.begin(RAIN_P_ON, RAIN_P_OFF, AI_OFF_HOLD_MS);
+  Serial.printf("AI: โหลดโมเดลแล้ว ON=%.2f OFF=%.2f (ทำนายทุก %lu วินาที พิมพ์ ai หรือ fake ได้)\n",
+                RAIN_P_ON, RAIN_P_OFF, (unsigned long)(AI_PERIOD_MS / 1000UL));
+#else
+  Serial.println("AI: ไม่มี include/rain_model.h (ปิดส่วนทำนาย)");
+#endif
+
   WiFi.mode(WIFI_STA);
   connectWifi();
 
   mqtt.setServer("broker.netpie.io", 1883);
-  mqtt.setBufferSize(512);
+  mqtt.setBufferSize(768);
 
   q = xQueueCreate(10, sizeof(Msg));
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW init failed");
@@ -693,15 +946,20 @@ void loop() {
   startNtp();
   connectMqtt();
   mqtt.loop();
+  handleSerial();
 
   static bool ntpReported = false;
   if (!ntpReported && timeValid()) {
     ntpReported = true;
-    Serial.printf("NTP OK epoch=%ld\n", (long)time(nullptr));
+    time_t nowT = time(nullptr);
+    struct tm lt;
+    localtime_r(&nowT, &lt);
+    Serial.printf("NTP OK epoch=%ld เวลาไทย %02d:%02d:%02d\n", (long)nowT, lt.tm_hour, lt.tm_min, lt.tm_sec);
     histDump();
   }
 
-  static uint32_t lastRain = 0, lastRainDbg = 0, lastBmp = 0, lastBmpTry = 0;
+  static uint32_t lastRain = 0, lastRainDbg = 0, lastBmp = 0, lastBmpTry = 0, lastAi = 0;
+  (void)lastRainDbg;   // ใช้เมื่อเปิด RAIN_DEBUG
   uint32_t now = millis();
 
   if (now - lastRain >= 500) {          // เซนเซอร์ฝนทุก 500 ms
@@ -730,6 +988,11 @@ void loop() {
     bmpOk = initBmp();
   }
 
+  if (now - lastAi >= AI_PERIOD_MS) {   // ทำนายฝนทุก 1 นาที
+    lastAi = now;
+    aiTick();
+  }
+
   Msg m;
   if (xQueueReceive(q, &m, 100 / portTICK_PERIOD_MS)) {
     // นับแพ็กเก็ตที่หายจากช่องว่างของ seq (ใช้คำนวณ PDR)
@@ -737,6 +1000,13 @@ void loop() {
     if (m.seq <= lastSeq) lastSeq = 0;   // node รีบูต
     if (lastSeq && m.seq > lastSeq + 1) lost += m.seq - lastSeq - 1;
     lastSeq = m.seq;
+
+    // เก็บ t/rh ล่าสุดจาก node ไว้เป็นฟีเจอร์ของ AI (ใช้เมื่อทั้งสองค่าอ่านได้)
+    if (!isnan(m.t_c) && !isnan(m.rh)) {
+      nodeT = m.t_c;
+      nodeRh = m.rh;
+      nodeMs = millis();
+    }
 
     JsonDocument doc;
     JsonObject d = doc["data"].to<JsonObject>();
@@ -762,7 +1032,17 @@ void loop() {
     if (!isnan(d1)) d["dp1h_hpa"] = roundf(d1 * 100.0f) / 100.0f;
     if (!isnan(d3)) d["dp3h_hpa"] = roundf(d3 * 100.0f) / 100.0f;
 
-    char buf[400];
+#if HAVE_RAIN_MODEL
+    d["ai_ready"] = aiReady;                      // p_rain ใน Shadow ใช้ได้เมื่อ ai_ready = true เท่านั้น
+    d["ai_test"]  = fakeOn;                       // true = กำลังป้อนค่าจำลอง (ข้อมูลช่วงนี้ไม่ใช่ของจริง)
+    if (aiReady) {
+      d["p_rain"] = roundf(aiP * 1000.0f) / 1000.0f;
+      d["ai_us"]  = (int)aiUs;
+    }
+#endif
+    d["shade_advice"] = rainState || aiAdvice;    // คำแนะนำให้ราวอยู่ที่ร่ม (ฝนจริง หรือ AI)
+
+    char buf[512];
     serializeJson(doc, buf);
     Serial.println(buf);
     if (mqtt.connected()) mqtt.publish("@shadow/data/update", buf);
@@ -771,22 +1051,21 @@ void loop() {
 ```
 
 หมายเหตุ
-- ประวัติเป็นคู่ (เวลา, ความกด) บันทึกลง NVS ทุก 5 นาที และ `histDelta()` คิดตามเวลาจริง จึงข้ามการรีบูตได้ `dp1h_hpa` / `dp3h_hpa` จะมีเมื่อมีตัวอย่างที่อายุใกล้ 1 / 3 ชม. (คลาดเคลื่อนได้ ±6 นาที) ไม่เดาค่า
-- เปิด `histDump()` ตอน NTP ซิงก์ จะเห็นรายการตัวอย่างทั้งหมดที่เก็บไว้ใน Serial (NVS เปิดดูเป็นไฟล์ไม่ได้)
-- `dp1h_ok` / `dp3h_ok` ใน JSON บอกว่า `dp*_hpa` ใน Shadow สดหรือค่าเก่าค้าง (Shadow เก็บฟิลด์เดิมไว้ถ้าหยุดส่ง) ใช้ `hist_min` ประกอบ
-- ต้องมีอินเทอร์เน็ตเพื่อซิงก์ NTP ถ้ายังไม่ซิงก์ จะอ่านความกดต่อได้แต่ยังไม่เพิ่มประวัติ
+- ประวัติความกดเก็บเป็นคู่ (เวลา, ความกด) ลง NVS ทุก 5 นาที `histDelta()` คิดตามเวลาจริง ตัวอย่างที่ไม่ใกล้เวลาเป้าหมาย (ภายใน ±6 นาที) จะไม่ถูกใช้ ไม่เดาค่า
+- `dp1h_ok` / `dp3h_ok` บอกว่า `dp*_hpa` ใน Shadow สดหรือค้าง `ai_ready` บอกว่า `p_rain` สดหรือค้าง (Shadow เก็บฟิลด์เดิมไว้ถ้าหยุดส่ง)
+- `RAIN_DEBUG` และ `BMP_DEBUG` ตั้งเป็น 0 เป็นค่าเริ่มต้นเพื่อให้เห็นบรรทัด AI ชัด เปิดกลับได้ที่ต้นไฟล์
+- ตอนนี้ใช้ t/rh จากแพ็กเก็ตล่าสุดของ node ใด ๆ เหมาะกับ node เดียว ถ้าเพิ่ม node ต้องปรับ
+- gateway ส่งข้อมูลขึ้น cloud เฉพาะตอนที่ node ส่งแพ็กเก็ตมา ถ้า node ดับ ฝั่ง cloud จะไม่เห็นข้อมูลของ gateway ด้วย
 - อัปโหลดโค้ดปกติ (`-t upload`) ไม่แตะ NVS อย่าใช้ `erase` และอย่าเปิด `CLEAR_HIST_ON_BOOT` ถ้าไม่ต้องการล้างประวัติ
-- เขียน NVS ทุก 5 นาที (~288 ครั้ง/วัน) ประเมินจากสเปกทั่วไปว่าไม่เป็นปัญหาในช่วงเวลาของงานนี้ (ยังไม่ได้ทดสอบจริง)
 - `lost` เป็นตัวนับใน RAM เริ่มใหม่เมื่อ gateway รีบูต คิด packet delivery rate ต่อรอบที่ไม่รีบูต
-- ข้อความแรกหลังบูตอาจยังไม่มี `pressure_hpa` (อ่าน BMP280 ครั้งแรกหลังบูตประมาณ 10 วินาที)
-- gateway ส่งขึ้น cloud เฉพาะตอนที่ node ส่งแพ็กเก็ตมา ถ้า node ดับ ฝั่ง cloud จะไม่เห็นข้อมูลของ gateway ด้วย (ถ้าต้องการ heartbeat ค่อยเพิ่มภายหลัง)
-- เปลี่ยนจากเดิม: ถ้า DHT22 อ่านพลาด ไม่ส่งฟิลด์นั้นแทนการส่ง `null` เพราะ schema ที่ประกาศ `type: number` อาจปฏิเสธ `null`
+- ถ้า DHT22 อ่านพลาด ไม่ส่งฟิลด์นั้น (ไม่ส่ง `null`) เพราะ schema ที่ประกาศ `type: number` อาจปฏิเสธ `null`
 
 **ขั้นตอนอัปโหลด**
-1. อัปโหลด gateway ก่อน: `pio run -e gateway -t upload` แล้วเปิด `pio device monitor -e gateway` ดู `WiFi OK, channel=N`
-2. ใส่ N ใน `WIFI_CH` ของ node
-3. อัปโหลด node: `pio run -e node -t upload` ดู `send=ok` ทุก 5 วินาที และฝั่ง gateway เห็น JSON
-4. ถ้าแก้ `messages.h` ต้องอัปโหลดทั้งสองบอร์ดใหม่
+1. ก๊อป `ml/out/rain_model.h` ไปไว้ที่ `include/` พร้อม `include/rain_ai.h` (ถ้าไม่มี `rain_model.h` ส่วน AI จะถูกปิด)
+2. อัปโหลด gateway ก่อน: `pio run -e gateway -t upload` แล้วเปิด `pio device monitor -e gateway` ดู `WiFi OK, channel=N`
+3. ใส่ N ใน `WIFI_CH` ของ node
+4. อัปโหลด node: `pio run -e node -t upload` ดู `send=ok` ทุก 5 วินาที และฝั่ง gateway เห็น JSON
+5. ถ้าแก้ `messages.h` ต้องอัปโหลดทั้งสองบอร์ดใหม่
 
 **Calibrate เซนเซอร์ฝน:** เปิด Serial Monitor ของ gateway ดูค่า `rain_raw` ตอนแห้ง (มัก ~4095) และตอนหยดน้ำ 2–3 หยด (ค่าลดลง) แล้วตั้ง `RAIN_ON_BELOW` ให้อยู่ระหว่างสองค่า และ `RAIN_OFF_ABOVE` สูงกว่าอีกราว 400–500 ถ้าพฤติกรรมกลับกัน ให้กลับเงื่อนไข
 
@@ -815,7 +1094,8 @@ void loop() {
     "hist_min":     { "type": "number", "operation": { "store": { "ttl": "7d" } } },
     "pressure_hpa": { "type": "number", "operation": { "store": { "ttl": "30d" } } },
     "dp1h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
-    "dp3h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } }
+    "dp3h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
+    "p_rain":       { "type": "number", "operation": { "store": { "ttl": "30d" } } }
   }
 }
 ```
@@ -926,6 +1206,10 @@ export async function GET() {
   dp3h_hpa?: number;   // ความกดเปลี่ยนใน 3 ชม.
   dp1h_ok?: boolean;   // true = dp1h_hpa เป็นค่าสด (ไม่ใช่ค่าเก่าค้างใน Shadow)
   dp3h_ok?: boolean;
+  ai_ready?: boolean;     // true = p_rain สด
+  ai_test?: boolean;      // true = ค่าจำลอง (คำสั่ง fake)
+  ai_us?: number;         // เวลาทำนาย (µs)
+  shade_advice?: boolean; // ฝนจริงหรือ AI แนะนำให้อยู่ที่ร่ม
 ```
 
 **แก้ app/page.tsx เล็กน้อย**
@@ -995,6 +1279,8 @@ npm run dev      # เปิด http://localhost:3000
 | ค่าดิบ HX711 ค้างที่ 8388607 หรือ −8388608 | ค่าเต็มสเกล มักเกิดจากสายสัญญาณหลุด/ต่อผิด (E+/E−/A+/A−) |
 | baseline ของ load cell เปลี่ยนเป็นหมื่น count หลังขยับกลไก | ปกติ ให้พิมพ์ `t` (ไม่มีผ้า) แล้ว `p` (แขวนผ้า) ใหม่ทุกครั้งที่ขยับกลไกหรือยึด load cell ใหม่ |
 | `BMP280 not found` | เช็ก SDA=GPIO21, SCL=GPIO22, VCC=3V3, GND, address (0x76/0x77) และดูข้อ 2.12 |
+| Serial ขึ้น `AI ยังไม่พร้อม: dp1h=ยังไม่มี dp3h=ยังไม่มี` | ปกติหลังบอร์ดเพิ่งบูตหรือเพิ่งกลับมา ต้องสะสมประวัติความกดให้มีตัวอย่างอายุใกล้ 1 ชม. / 3 ชม. (ข้อ 2.14) อย่าถอดไฟ ถ้าบอร์ดดับเกิน ~12 นาที ประวัติต่อเนื่องจะนับใหม่ |
+| คำสั่ง `fake` แล้ว `ai_ready` ไม่เป็น true | ต้องมี node ส่งข้อมูลอยู่ (ค่า t/rh ต้องใหม่กว่า 30 วินาที) และ NTP ซิงก์แล้ว |
 | ตัวอักษรเพี้ยน (����) ที่ต้นบางบรรทัดของ Serial Monitor | พบเป็นครั้งคราว (ประมาณ 3 ครั้งใน ~30 บรรทัดที่เก็บไว้) ข้อมูลที่ส่งขึ้น cloud ไม่เสีย (`seq` ต่อเนื่อง `lost` = 0) สงสัยสาย/พอร์ต USB-Serial ลองเปลี่ยนสายสั้นแบบมีขาข้อมูลและพอร์ตอื่น ถ้ามีบอร์ดรีเซ็ตหรือ brownout ด้วยให้เช็กไฟ |
 
 **ล้าง Shadow (PowerShell)**
@@ -1189,6 +1475,84 @@ bool sendDiscord(const char *text) {
 | BMP280 (gateway) | ความกดนิ่ง ±0.02 hPa ประวัติข้ามการรีบูต NTP ถูกต้อง | เทียบ `surface_pressure` ของ Open-Meteo พื้นที่เดียวกัน; (ไม่บังคับ) ยกบอร์ดสูง ~1 เมตร ค่าควรลดราว 0.1 hPa |
 | ESP-NOW node -> gateway | `lost` = 0 ใน log ที่ตรวจ (ช่วงสั้น) | คำนวณ packet delivery rate จากการรันต่อเนื่องหลายชั่วโมง และเวลา sensor -> dashboard |
 
+### 2.14 AI ทำนายฝนบน gateway (รันบนบอร์ดแล้ว ยังไม่เคยทำนายด้วยค่าจริง)
+
+ไฟล์: `include/rain_ai.h` (ใหม่), `src/gateway/main.cpp` (แทนที่), `include/rain_model.h` (จาก `ml/out/`) โค้ดเต็มอยู่ในข้อ 2.4
+
+**ทำงานอย่างไร**
+- ทุก 1 นาที ประกอบฟีเจอร์ `dp1h, dp3h, t_c, rh, hour_sin, hour_cos` จาก `histDelta()` (BMP280 + NVS), ค่า DHT22 ล่าสุดจาก node (ต้องใหม่กว่า 30 วินาที) และเวลาท้องถิ่น UTC+7 จาก NTP แล้วเรียก `rain_predict()`
+- ทำนายเมื่อครบเงื่อนไขเท่านั้น: มี `dp1h` และ `dp3h`, ซิงก์เวลาแล้ว, มี t/rh สด ถ้าไม่ครบ `ai_ready = false` และไม่เดาค่า
+- คำแนะนำ (hysteresis): `p ≥ RAIN_P_ON` (0.31) เข้าที่ร่มทันที, `p < RAIN_P_OFF` (0.15) ต้องต่ำต่อเนื่อง 10 นาทีถึงจะออกไปตาก, ระหว่างสองเกณฑ์คงสถานะเดิม, เซนเซอร์ฝนเปียกเข้าที่ร่มทันที, ไม่มีผลทำนายนานเกิน 10 นาทีไม่ค้างที่ร่ม
+- `shade_advice = rainState || aiAdvice` ตอนนี้ยังไม่มี servo จึงเป็นแค่คำแนะนำ
+- ชั่วโมงของวันบนบอร์ดเป็นทศนิยม (14.75) ส่วนตอนเทรนเป็นชั่วโมงเต็ม เป็นการประมาณ
+
+**ฟิลด์ JSON ใหม่**
+
+| ฟิลด์ | ความหมาย |
+|---|---|
+| `ai_ready` | true = ทำนายได้ในรอบล่าสุด (`p_rain` ใน Shadow ใช้ได้เมื่อเป็น true เท่านั้น) |
+| `p_rain` | ความน่าจะเป็นฝนในชั่วโมงถัดไป 0–1 |
+| `shade_advice` | ฝนจริงหรือ AI แนะนำให้อยู่ที่ร่ม |
+| `ai_test` | true = กำลังป้อนค่าจำลองด้วย `fake` (ข้อมูลช่วงนั้นไม่ใช่ของจริง) |
+| `ai_us` | เวลาที่ `rain_predict()` ใช้ (ไมโครวินาที) ใช้เป็น metric ของ E7 |
+
+**คำสั่ง Serial ของ gateway** (ต้องมี `monitor_filters = send_on_enter` ใน env gateway)
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `ai` | แสดงผลทำนายและฟีเจอร์ล่าสุด |
+| `fake <dp1h> <dp3h> [rh]` | ป้อนค่าจำลองนาน 15 นาที เช่น `fake -1.5 -3.0 85` ข้อมูลที่ส่งขึ้น cloud จะติด `ai_test = true` |
+| `fake off` | ยกเลิก |
+
+**สิ่งที่ทดสอบแล้ว**
+
+| ที่ไหน | ผล |
+|---|---|
+| บนคอม (ข้อมูลโมเดลจำลอง ไม่ใช่โมเดลจริง) | `predict()` ตรงกับ sklearn (ต่างกัน ~1e-7) และ state machine ผ่านทุกเงื่อนไข (NaN, เข้าที่ร่มทันที, รอครบ 10 นาที, รีเซ็ตตัวจับเวลา, ฝนจริง, ไม่มีผลทำนาย, ข้ามจุดล้นของ `millis()`) ตรวจ syntax กับชุดจำลองของ Arduino ทั้งแบบมีและไม่มี `rain_model.h` |
+| บนบอร์ดจริง (4 ธ.ค. 2026 21:08 น. เวลาไทย) | โหลดโมเดลได้ `ON=0.31 OFF=0.15`; NTP ถูกต้อง (`hour=21.18` ตรงกับเวลาจริง); ประวัติใน NVS มี 25 ค่า: 16 ค่าเก่าอายุ ~8.1 วัน (26 พ.ย. 16:10–17:29) กับ 9 ค่าใหม่ต่อเนื่อง 42 นาที แสดงว่าบอร์ดดับราว 8 วัน โค้ดจัดการถูกต้อง (`hist_min = 42`, `dp1h_ok`/`dp3h_ok = false`) ข้อความ `AI ยังไม่พร้อม` บอกสาเหตุถูก |
+| บนบอร์ดจริง: คำสั่ง `fake -1.5 -3.0 85` | `ai_ready = true`, `ai_test = true`, `p_rain = 0.017`, `shade_advice = false`, `ai_us = 441` ผ่านทั้งสายถึง NETPIE |
+
+ยังไม่ได้ทดสอบ: การทำนายด้วยค่าจริงทั้งหมด (ต้องรอประวัติ) และการ build ด้วย toolchain จริงของ ESP32 สำหรับไฟล์เวอร์ชันนี้ (ที่ใช้อยู่บนบอร์ดคือเวอร์ชันนี้ที่ build ผ่านแล้ว)
+
+**เมื่อไรที่ AI จะทำนายจากค่าจริงได้:** ต้องมีตัวอย่างความกดที่อายุใกล้ 1 ชม. และ 3 ชม. (ยอม ±6 นาที) คำนวณจากตัวอย่างต่อเนื่องตัวแรก 20:26 ของวันที่ 4 ธ.ค.: `dp1h` พร้อมราว 21:20 และ `dp3h` (ทำให้ AI พร้อม) ราว 23:20 ถ้าไม่ถอดไฟและไม่รีบูต หลังรีบูตหรือดับเกิน ~12 นาที ต้องนับใหม่
+
+**ข้อสังเกตจากผล `fake` (p = 0.017):** ไม่ใช่บั๊กที่ยืนยันได้ แต่บอกว่า **การจำลองแค่ "ความกดลด" จะไม่ทำให้ราวเข้าที่ร่ม** เพราะโมเดลได้ความสามารถส่วนใหญ่จากความชื้น เวลาของวัน และอุณหภูมิ (ข้อ 4.6) ตอนป้อน `fake` ยังใช้เวลา 21:11 น. และอุณหภูมิจริง 30.1 °C สาเหตุที่เป็นไปได้ (ยังไม่ยืนยัน): ช่วงดึกฝนตกน้อยกว่าบ่ายถึงเย็น, 30 °C ตอนกลางคืนผิดปกติ (หรือ DHT22 อ่านสูง), `dp3h = −3.0` อาจอยู่นอกช่วงที่โมเดลเคยเห็น
+
+**เครื่องมือตรวจ:** `ml/check_point.py` แสดง p ของโมเดลสำหรับอินพุตชุดหนึ่ง (ต้องตรงกับที่บอร์ดพิมพ์ ถ้าไม่ตรงแสดงว่าการประกอบฟีเจอร์บนบอร์ดผิด) ผลเมื่อเปลี่ยนทีละฟีเจอร์ และเทียบกับช่วงข้อมูลที่ใช้เทรน
+```powershell
+cd C:\Embedded\Project\ProjectEmbeded\ml
+.venv\Scripts\python.exe check_point.py -1.5 -3.0 30.1 85 21.18
+```
+
+**ที่ต้องทำต่อสำหรับเดโม (ยังไม่ได้ทำ):** ขยายคำสั่ง `fake` ให้ป้อน `t` และ `hour` ด้วย และทำสคริปต์เลือกกรณีจริงจากข้อมูล Open-Meteo ที่ฝนเริ่มตกและโมเดลทำนายถูก แล้วพิมพ์คำสั่ง `fake` พร้อมใช้ เป็น replay ข้อมูลจริง ต้องบอกในรายงานว่าเป็น replay ส่วนเดโมจริงใช้เซนเซอร์ฝน (หยดน้ำ/สเปรย์) ทำให้ราวเข้าที่ร่มได้อยู่แล้ว
+
+**ฝั่งเว็บที่ต้องแก้ (ยังไม่ได้ทำ)**
+- `lib/types.ts` เพิ่ม `ai_ready`, `ai_test`, `ai_us`, `shade_advice` (เพิ่มในข้อ 2.6 แล้ว)
+- `app/page.tsx` เปลี่ยนเกณฑ์แถบโอกาสฝนจาก 0.6/0.3 เป็น `const RAIN_HIGH = 0.31;` และ `const RAIN_LOW = 0.15;`
+- แสดง `p_rain` เฉพาะเมื่อ `r?.ai_ready` เป็น true (เปลี่ยนเงื่อนไข `r?.p_rain !== undefined` เป็น `r?.ai_ready && r.p_rain !== undefined`)
+- (ไม่บังคับ) ป้ายเตือนค่าจำลอง: `{r?.ai_test && (<span className="rounded-full bg-warn-bg px-3 py-1.5 text-warn-fg">AI: ค่าจำลอง</span>)}`
+
+### 2.15 เซนเซอร์แสง (ชนิดที่ 5 ของ M1) ตัดสินใจซื้อ BH1750
+
+**สถานะ:** ยังไม่ได้ซื้อและยังไม่ได้ต่อ โค้ดอ่านค่ายังไม่ได้เขียน (ตอนนี้ gateway ไม่ได้อ่านแสง)
+
+**เลือก BH1750 (โมดูล GY-302 / GY-30 หรือที่ขายเป็น BH1750FVI)** BH1750FVI เป็นชื่อรุ่นเต็มของชิปตัวเดียวกัน ใช้แทนกันได้
+
+| เรื่อง | รายละเอียด |
+|---|---|
+| ข้อดี | ให้ค่าเป็น lux, ต่อ I2C ร่วมกับ BMP280 ได้ (SDA GPIO21 / SCL GPIO22) ไม่ใช้ขา ADC, โค้ดสั้น |
+| address | 0x23 (ADDR ลอย/ต่อ GND) หรือ 0x5C (ต่อ ADDR เข้า 3V3) ไม่ชน BMP280 (0x76) |
+| ไฟ | ต่อ 3V3 เสมอ (ชิปใช้ 2.4–3.6 V โมดูลส่วนใหญ่มี regulator และ pull-up มาให้) |
+| ข้อจำกัด | วัด 1–65,535 lx ตามสเปกทั่วไป ความคลาดเคลื่อนราว ±20% (ตามเอกสารของโมดูล GY-302) แสงแดดจ้าอาจเต็มสเกล ซึ่งพอสำหรับการตัดสินว่า "แสงพอให้ตากไหม" |
+| ซื้ออย่างไร | ร้านอิเล็กทรอนิกส์ใกล้ตัว (เหลือเวลาน้อย) ต้องเป็นโมดูลที่มีขา VCC, GND, SCL, SDA, ADDR ไม่ใช่ชิปเปล่า และไม่ใช่โมดูล LDR (ขา AO/DO) |
+
+**ต่อสาย:** VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22 (เส้นเดียวกับ BMP280), ADDR ปล่อยลอย
+**ตรวจ:** สแกน I2C (โค้ดในข้อ 2.12) ควรเห็น `0x23` และ `0x76`
+**ติดตั้ง:** อยู่ที่ gateway ใกล้ราว ชี้ขึ้นฟ้า ได้รับแสงเท่ากับผ้า ไม่อยู่ในกล่องปิดมิดหรือที่ร่ม กันน้ำด้วยแผ่นพลาสติกใสบางหรือหลังคาเล็ก (แสงจะลดลง ให้ตั้งเกณฑ์จากค่าที่วัดจริง)
+**ใช้ทำอะไร:** เงื่อนไข "แสงพอ" ในลอจิกออกไปตาก (ข้อ 4.7) และเป็นเซนเซอร์ชนิดที่ 5 ของ M1 เก็บค่า lux ตลอดวัน (เช้า/เที่ยง/เย็น/ฟ้าครึ้ม/กลางคืน) แล้วค่อยเลือกเกณฑ์
+**ทางสำรอง:** KY-018 ที่มีอยู่ (S -> GPIO34, VCC -> 3V3) ได้แสงสัมพัทธ์ นับเป็นเซนเซอร์ชนิดแสงเหมือนกัน เกณฑ์ต้องตั้งจากค่าที่วัดเอง
+**ถ้าต่อแล้ว:** ต้องเพิ่มไลบรารี (`claws/BH1750` หรือ `adafruit/Adafruit BH1750`) อ่านค่าใน gateway ส่งฟิลด์ `lux` ขึ้น NETPIE เพิ่มใน Schema และแสดงบนเว็บ
+
 ---
 
 ## 3. Checkpoint: ส่งแล้ว (เก็บไว้ใช้อ้างอิง)
@@ -1224,7 +1588,7 @@ bool sendDiscord(const char *text) {
 
 | อุปกรณ์ | จำนวน | ใช้ทำอะไร | หมายเหตุ |
 |---|---|---|---|
-| KY-018 (photoresistor) | 1 | แสงที่ gateway (เซนเซอร์ชนิดที่ 5) | ถ้ายังไม่มี |
+| BH1750 (โมดูล GY-302 / GY-30 = BH1750FVI, I2C) | 1 | แสงที่ gateway (เซนเซอร์ชนิดที่ 5 ของ M1) | ซื้อร้านใกล้ตัว ข้อ 2.15 ถ้าหาไม่ได้ใช้ KY-018 ที่มีอยู่ |
 | สายจั๊มเปอร์, breadboard 2 อัน, สาย USB ที่ส่งข้อมูลได้ | ตามต้องการ | ต่อวงจร | |
 | ตาชั่งดิจิทัลครัว | 1 | เก็บ metric ความแม่นยำ (ไม่บังคับแล้ว สำหรับตรวจ มี/ไม่มีผ้า) | |
 | สเปรย์ขวดเล็ก + ถาดรองน้ำ | 1 | จำลองฝนที่เซนเซอร์ฝน | |
@@ -1238,56 +1602,51 @@ bool sendDiscord(const char *text) {
 
 ซอฟต์แวร์/บริการที่ต้องเพิ่ม: Discord server + webhook (ข้อ 2.10), Python (scikit-learn/TensorFlow) สำหรับเทรนโมเดล, ไลบรารี TFLite Micro (หรือเขียน MLP เอง), (ทางเลือก) บัญชี Vercel
 
-### 4.2 งานที่เหลือแยกตามส่วน
+### 4.2 งานที่เหลือ เรียงตามความสำคัญ
 
-**Node (firmware)**
-- ตั้งเกณฑ์ตรวจผ้าใหม่หลังติดตั้งกับโครง (ข้อ 2.11)
-- (ถ้ามีเวลา) ACK/retry แบบ unicast ไป MAC ของ gateway แทน broadcast (E4)
+**P0: ขาดแล้วโดนหักหรือเสียคะแนนก้อนใหญ่**
 
-**Gateway (firmware)**
-- ต่อและทดสอบ BMP280 + ประวัติความกด (ข้อ 2.12); เพิ่ม KY-018 (`light_raw`)
-- ISR สำหรับเซนเซอร์ฝน (ขา DO) และปุ่ม e-stop แล้วปล่อย semaphore
-- แยก FreeRTOS tasks (`rx_task`, `ai_task`, `act_task`, `notify_task`) สื่อสารผ่าน queue/semaphore
-- Discord: ส่ง HTTPS POST ไปที่ webhook ผ่าน `notify_task` แยก
-- รันโมเดล AI บนบอร์ด แล้วส่ง `p_rain`, `rack_pos` ขึ้น NETPIE
-- (ตัวเลือก) ควบคุม servo: หมุนช้า ๆ ทีละองศา, timeout, hysteresis (ข้อ 4.11)
-- MQTT over TLS (พอร์ต 1884) สำหรับ E5
-- (ทำถ้ามีเวลา) heartbeat ของ gateway เพื่อให้เห็นสถานะแม้ node ดับ และเก็บประวัติความกดลง NVS ให้ข้ามการรีบูต
+| # | งาน | เกี่ยวกับ | หมายเหตุ |
+|---|---|---|---|
+| 1 | Actuator (servo หรือทางเลือกอื่น) + โค้ดควบคุม + e-stop + timeout | M2, M4, M7 | ปิดลูป: `shade_advice` -> actuator (ข้อ 4.7, 4.11) ถ้า servo ไม่ทัน ใช้ actuator อื่นที่นับตามเกณฑ์ (ข้อ 4.10) |
+| 2 | Discord webhook + `notify_task` | M6 | ข้อ 2.10 ทดสอบ webhook จาก PowerShell ก่อน |
+| 3 | เซนเซอร์แสง (BH1750) + ส่งฟิลด์ `lux` | M1 | ข้อ 2.15 |
+| 4 | Git: ทุกคน commit, ตรวจ `.gitignore` ไม่มี secrets | M8 | `git check-ignore -v include/secrets.h` |
+| 5 | Field test ต่อเนื่อง ≥24 ชม. | Field Testing | เริ่มไม่ช้ากว่าเที่ยง 6 ธ.ค. บอร์ดต้องไม่ดับ |
+| 6 | รายงาน ≤10 หน้า, สไลด์, วิดีโอ 3–5 นาที, peer evaluation, จองคิว | ส่งงาน/นำเสนอ | ข้อ 3 |
 
-**AI**
-- (สคริปต์พร้อมแล้วใน `ml/` ข้อ 4.6) ดาวน์โหลดข้อมูลรายชั่วโมงย้อนหลังจาก Open-Meteo, สร้างฟีเจอร์และ label, เทรน MLP เล็ก, แปลงเป็น TFLite int8 (หรือ export น้ำหนักเป็นอาร์เรย์ C), ใส่ gateway
-- ทำ baseline แบบ if-else และเทียบ precision/recall
+**P1: ได้คะแนนเพิ่มชัดเจน**
 
-**Cloud / เว็บ**
-- ตั้ง Device Schema ให้เก็บข้อมูลอนุกรมเวลา (ข้อ 2.5) และทำกราฟย้อนหลังบน dashboard
-- ต่อเว็บ Next.js กับข้อมูลจริงให้ครบ (ความกดอากาศ, ผ้าบนราว, โอกาสฝน, ตำแหน่งราว, สถานะฝน)
+| # | งาน | หมายเหตุ |
+|---|---|---|
+| 7 | Metrics ≥3 อย่างด้วยข้อมูลจริง | ข้อ 6 (มีผล AI แล้ว ขาด PDR, uptime, latency, ความแม่นยำเซนเซอร์) |
+| 8 | ทดสอบ failure ตามเอกสารข้อ 6 | Wi-Fi หลุด, ถอดเซนเซอร์, ไฟดับแล้วกลับมา recover เอง, servo ติดขัด |
+| 9 | แก้ฝั่งเว็บ (types, เกณฑ์ 0.31/0.15, ai_ready) และเพิ่ม `p_rain` ใน Schema | ข้อ 2.14 |
+| 10 | Replay ข้อมูลฝนจริงสำหรับเดโมของ AI | ข้อ 2.14 |
+| 11 | Embedded depth ให้ได้หลายข้อ: ISR ฝน/e-stop (E2), แยก FreeRTOS tasks (E1), MQTT TLS พอร์ต 1884 (E5) | ตอนนี้ได้ E7 เป็นหลัก ที่เหลือเป็นงานเล็กถึงกลาง |
 
-**ทดสอบ/เอกสาร**
-- field test ต่อเนื่อง ≥24 ชม., ทดสอบ failure, วัด metrics (วัดซ้ำและรายงาน mean/min/max), ทำรายงาน/สไลด์/วิดีโอ, จองคิวนำเสนอ, peer evaluation
+**P2: ถ้ามีเวลา:** ตั้งเกณฑ์ตรวจผ้าใหม่หลังขึ้นโครง (ข้อ 2.11), heartbeat ของ gateway, ACK/retry (E4), node ตัวที่สอง (ข้อ 4.5), Deploy Vercel (ข้อ 2.7)
 
 ### 4.3 ทำอะไรเป็นอย่างต่อไป (ลำดับถัดไปทันที)
 
-1. **รันสคริปต์ใน `ml/`:** ดึงข้อมูล Open-Meteo แล้วเทรนรุ่นแรก ดูผลเทียบ baseline และดูเกณฑ์ ON/OFF ที่ได้ (ข้อ 4.6)
-2. **ตรวจว่า `dp1h_ok` / `dp3h_ok` เป็น true แล้ว** (ปล่อย gateway ทำงานต่อ อย่า `erase` และอย่าเปิด `CLEAR_HIST_ON_BOOT`)
-3. **เก็บ metric ที่ยังไม่ได้บันทึก** (ข้อ 2.13): เซนเซอร์ฝน 10 ครั้ง, ความถูกต้องการตรวจผ้า, เทียบความกดกับ Open-Meteo, packet delivery rate
-4. **ตั้ง Discord webhook** และให้ gateway แจ้งเตือนเมื่อเซนเซอร์ฝนตรวจพบน้ำ (ข้อ 2.10)
-5. **แยก FreeRTOS tasks + ISR** ของเซนเซอร์ฝนใน gateway
-6. ใส่ `rain_model.h` ใน gateway เมื่อเทรนได้แล้ว (ต้องคำนวณชั่วโมงท้องถิ่นจาก NTP ด้วย)
-7. เพิ่ม KY-018 (ถ้ามีของ) เพื่อให้เซนเซอร์ครบ 5 ชนิด
-8. **ตัดสินใจเรื่องโครง servo/ตะเกียบ** (ตัวเลือกข้อ 4.10, 4.11) ให้เร็ว เพราะต้องมีเวลาทดสอบกลไกและ field test
+1. **ตรวจ AI บนบอร์ดด้วยค่าจริง:** ถ้าบอร์ดไม่ได้ดับหลัง 23:20 ของ 4 ธ.ค. ควรเห็นบรรทัด `AI p=...` ที่ไม่มี `[FAKE]` ส่งผลมาตรวจ และรัน `check_point.py` เทียบ p กับบอร์ด
+2. **เริ่มงาน P0 ข้อ 1–3 วันนี้:** กลไก + servo + e-stop, Discord, ซื้อ BH1750
+3. **ตัดสินใจเรื่อง replay ของ AI สำหรับเดโม** (ข้อ 2.14)
+4. **ตั้งเวลาเริ่ม field test** ให้ชัด และเตรียมไฟเลี้ยงบอร์ดสองตัวให้ไม่ถูกถอด
+5. เริ่มร่างรายงานและสไลด์ระหว่างรอฮาร์ดแวร์ (ใช้ตารางผลจาก `ml/out/report.md` ได้เลย)
 
 ### 4.4 แผนตามวัน (ถึง 8 ธ.ค.)
 
-| ช่วง | งาน |
+| วัน | งาน |
 |---|---|
-| 24–27 พ.ย. | ✅ BMP280 + ประวัติ NVS/NTP, Schema/กราฟ, ทดสอบเซนเซอร์ฝน/load cell; ◐ สคริปต์ Open-Meteo + เทรน (รันกับข้อมูลจริง); ต่อ: Discord + ISR ฝน, KY-018, ยืนยันหน้าเว็บ, ล้าง Shadow |
-| 27–30 พ.ย. | ขึ้นโครงราว (servo + ตะเกียบ + ยึด load cell) แล้วตั้งเกณฑ์ผ้าใหม่; e-stop; ทดสอบ servo; แยก FreeRTOS tasks |
-| 1–3 ธ.ค. | ใส่โมเดลใน gateway; ต่อ closed loop (ISR ฝน, p_rain, hysteresis, timeout); MQTT TLS; **เริ่ม field test ≥24 ชม. ไม่ช้ากว่า 3 ธ.ค.** |
-| 4–6 ธ.ค. | ทดสอบ failure (Wi-Fi หลุด, ถอดเซนเซอร์, ไฟดับ, servo ติดขัด); วัด metrics ซ้ำ; รายงาน/สไลด์/วิดีโอ 3–5 นาที; peer evaluation; จองคิวนำเสนอ |
-| 7 ธ.ค. | ซ้อมเดโม แพ็กชุดส่งงาน (โค้ด + ลิงก์ Git + วิดีโอ + รายงาน + สไลด์) |
-| 8 ธ.ค. | ส่งงานก่อน 23:59 และนำเสนอ (เตรียม hotspot และวิดีโอสำรอง) |
+| **เสาร์ 5 ธ.ค. (วันนี้)** | ซื้อ BH1750 (+ ของ servo ที่ขาด); ประกอบกลไกแบบเล็กและง่ายที่สุด + e-stop; ทดสอบ servo เปล่า (ดู brownout); โค้ด servo + ปิดลูปกับเซนเซอร์ฝนและ `shade_advice`; Discord |
+| **อาทิตย์ 6 ธ.ค.** | ต่อ BH1750; ISR ฝน/e-stop; replay สำหรับเดโม; **เริ่ม field test ไม่ช้ากว่าเที่ยง** (ให้ครบ ≥24 ชม. ก่อนเย็น 7 ธ.ค.); ระหว่างรอร่างรายงาน/สไลด์; เก็บ metric ที่ทำได้ทันที (เซนเซอร์ฝน 10 ครั้ง, ตรวจผ้า 20 ครั้ง, DHT22 เทียบ Open-Meteo/เทอร์โมมิเตอร์อ้างอิง) |
+| **จันทร์ 7 ธ.ค.** | field test จบ ดึงข้อมูลจาก NETPIE คำนวณ uptime/PDR; ทดสอบ failure; จบรายงาน ถ่ายวิดีโอ 3–5 นาที สไลด์ peer evaluation; push Git และเช็ก secrets; ซ้อมเดโม; ยืนยันคิวนำเสนอ |
+| **อังคาร 8 ธ.ค.** | ตรวจชุดส่งงาน ส่งก่อน 23:59 (grace ถึง 06:00 วันที่ 9 แต่หลังจากนั้น −5 คะแนนต่อวัน); นำเสนอ 10 นาที (รวมเดโมสด) พร้อม hotspot และวิดีโอสำรอง |
 
-ระวังเรื่องเวลา: ถ้าสั่งออนไลน์ ให้ดูเวลาส่งก่อน (1–3 วัน) หรือซื้อจากร้านอิเล็กทรอนิกส์ใกล้ตัวเพื่อให้ทัน
+**ถ้าเวลาไม่พอ ตัดตามลำดับ:** Deploy Vercel -> node ตัวที่สอง -> E4 -> E1 -> ส่วนเสริมของเว็บ -> การตั้งเกณฑ์ตรวจผ้าใหม่ **ห้ามตัด:** actuator ที่ปิดลูปกับ AI/เซนเซอร์ฝน (M2, M4), Discord (M6), เซนเซอร์ครบ 5 ชนิด (M1), e-stop/timeout (M7), Git ของทุกคน (M8), field test ≥24 ชม., metrics ≥3 อย่าง และชุดส่งงาน
+
+ระวังเรื่องเวลา: ซื้อของจากร้านใกล้ตัวเท่านั้น (สั่งออนไลน์ไม่ทัน)
 
 ### 4.5 ตัวเลือก Scalability (3 คะแนน)
 
@@ -1309,12 +1668,13 @@ bool sendDiscord(const char *text) {
 6. ฤดูนี้ฝนน้อย: ตอนเดโมจำลองฝนด้วยสเปรย์ที่ raindrop (ทดสอบ ISR) และใช้โหมด replay ป้อนความกดอากาศช่วงก่อนฝนตกจริงให้โมเดล บอกตรง ๆ ในรายงานว่าเป็นการจำลอง
 7. ทำ baseline แบบ if-else แล้วเทียบ precision/recall (ใช้ตอบ Q&A ว่าทำไมต้องใช้ AI: เซนเซอร์ฝนรู้หลังฝนตกแล้ว โมเดลทำนายก่อนตก)
 
-#### สถานะและสคริปต์ใน `ml/` (ทำแล้ว ยังไม่ได้รันกับข้อมูลจริง)
+#### สถานะและสคริปต์ใน `ml/` (รันกับข้อมูลจริงแล้ว 2 รอบ)
 
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `ml/fetch_openmeteo.py` | ดึงข้อมูลรายชั่วโมง (`temperature_2m`, `relative_humidity_2m`, `surface_pressure`, `precipitation`) จาก Open-Meteo Historical Weather API (`/v1/archive`) ย้อนหลัง 3 ปี เขตเวลา Asia/Bangkok บันทึกเป็น CSV |
-| `ml/train_rain_model.py` | สร้างฟีเจอร์ แบ่งข้อมูลตามเวลา (train 70% / val 15% / test 15%) เทรน MLP (16, 8) เทียบ baseline เลือกเกณฑ์ ON/OFF จาก validation และ export `rain_model.h` + `report.md` + `metrics.json` |
+| `ml/train_rain_model.py` | สร้างฟีเจอร์ แบ่งข้อมูลเป็นบล็อก 7 วัน สุ่มแจกเข้า train/val/test (ให้ทุกฤดูอยู่ในทุกชุด; มี `--split chrono` ถ้าอยากแบ่งตามเวลา) เทรน MLP (16, 8) เทียบ baseline เลือกเกณฑ์ ON/OFF จาก validation ตามเป้าหมาย (`--select precision` ค่าเริ่มต้น precision ≥ 0.5, หรือ `--select alarms` จำกัดชั่วโมงที่เตือนต่อวัน) จำลองลอจิกเข้า/ออกที่ร่มแยกตามฤดู ทำตาราง ablation ของฟีเจอร์ และ export `rain_model.h` + `report.md` + `metrics.json` |
+| `ml/check_point.py` | ตรวจว่าโมเดลให้ p เท่าไรกับฟีเจอร์ชุดหนึ่ง (เทียบกับค่าที่บอร์ดพิมพ์) ดูผลเมื่อเปลี่ยนทีละฟีเจอร์ และเทียบกับช่วงข้อมูลที่ใช้เทรน |
 | `ml/requirements.txt`, `ml/README.md` | ไลบรารีที่ใช้และขั้นตอนรัน |
 
 **วิธีรัน (PowerShell)**
@@ -1337,30 +1697,83 @@ python -m venv .venv
 
 label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไม่ใช้ความกดสัมบูรณ์เป็นฟีเจอร์ (BMP280 กับกริดต่างกันได้ 1–2 hPa) และไม่ใช้ `rain_now` ตามค่าเริ่มต้น เพราะ AI ต้องทำนายก่อนฝนตก (ใช้ `--use-rain-now` ถ้าต้องการเทียบ)
 
-**ผลลัพธ์ใน `ml/out/`:** `rain_model.h` (น้ำหนัก + `rain_predict()` + `RAIN_P_ON` / `RAIN_P_OFF`), `report.md` (ตารางเทียบ baseline ผลที่แต่ละเกณฑ์ ความสำคัญฟีเจอร์ วางลงรายงานได้), `metrics.json`, `model.joblib`, กราฟ PR/calibration
+**ผลลัพธ์ใน `ml/out/`:** `rain_model.h` (น้ำหนัก + `rain_predict()` + `RAIN_P_ON` / `RAIN_P_OFF`), `report.md` (ตารางเทียบ baseline, ผลแยกตามฤดู, จำลองลอจิกควบคุม เซนเซอร์ฝนอย่างเดียว vs เซนเซอร์ฝน + AI, ผลที่แต่ละเกณฑ์, ความสำคัญฟีเจอร์ และ ablation วางลงรายงานได้), `metrics.json`, `model.joblib`, กราฟ PR/calibration
 
-**ใส่ใน gateway**
-1. ก๊อป `ml/out/rain_model.h` ไปไว้ที่ `include/` แล้ว `#include "rain_model.h"`
-2. ตั้งเวลาท้องถิ่น: `configTime(7 * 3600, 0, "pool.ntp.org", "time.google.com")` แล้วอ่านชั่วโมงด้วย `localtime_r` (ประวัติความกดใช้ epoch UTC ไม่กระทบ)
-3. ประกอบฟีเจอร์ `float x[RAIN_N_FEATURES] = {dp1h, dp3h, t_c, rh, hour_sin, hour_cos};` แล้ว `float p = rain_predict(x);`
-4. ทำนายเฉพาะเมื่อ `dp1h_ok` และ `dp3h_ok` เป็น true และมี `t_c`/`rh` ถ้าไม่ครบ ให้งดทำนาย (ใช้เซนเซอร์ฝน/ISR อย่างเดียว) และไม่ส่ง `p_rain`
-5. ใช้ `RAIN_P_ON` / `RAIN_P_OFF` จากไฟล์ที่ export เป็นเกณฑ์ตัดสิน ไม่ใช่ 0.6 / 0.3 ตายตัว (ฝนเป็นเหตุการณ์ที่เกิดไม่บ่อย ความน่าจะเป็นที่โมเดลให้มักต่ำกว่าเกณฑ์ในแผนเดิม)
+**ผลรอบที่สอง (แบ่งแบบบล็อก 7 วัน ข้อมูลจริง 26,300 ชั่วโมง 22 พ.ย. 2023 – 21 พ.ย. 2026) ใช้ผลชุดนี้เป็นหลัก**
 
-**สถานะการทดสอบ:** ผมทดสอบแล้วว่าสคริปต์รันจบและ C header ให้ผลตรงกับ sklearn (ต่างกัน < 1e-7) ด้วยข้อมูลจำลองในเครื่องของผู้ช่วย แต่ **ยังไม่ได้รันกับข้อมูล Open-Meteo จริง** (เครือข่ายของผู้ช่วยเข้า Open-Meteo ไม่ได้) ผลความแม่นยำจริงจึงยังไม่รู้ ต้องรันบนเครื่องคุณ
+| ชุด | แถว | สัดส่วนฝนชั่วโมงถัดไป | ฤดูฝน (สัดส่วนฝน) | แล้ง/หนาว (สัดส่วนฝน) |
+|---|---|---|---|---|
+| train | 18,236 | 0.150 | 8,733 (0.252) | 9,503 (0.056) |
+| val | 4,032 | 0.146 | 2,163 (0.248) | 1,869 (0.028) |
+| test | 4,032 | 0.137 | 2,352 (0.204) | 1,680 (0.042) |
+
+เกณฑ์ที่เลือกจาก validation (`--select precision`, เป้าหมาย precision ≥ 0.5): **ON = 0.31, OFF = 0.15** ที่ validation ได้ precision 0.508, recall 0.551, เตือน 3.8 ชม./วัน baseline if-else: `dp3h < −0.5` และ `rh > 60`
+
+| ผลบนชุด test | Precision | Recall | F1 | PR-AUC | ROC-AUC |
+|---|---|---|---|---|---|
+| โมเดล MLP (ทุกชั่วโมง) | 0.406 | 0.519 | 0.456 | 0.390 | 0.799 |
+| if-else (ทุกชั่วโมง) | 0.191 | 0.374 | 0.253 | - | - |
+| persistence (ตอนนี้ตก = ชั่วโมงหน้าตก) | 0.534 | 0.535 | 0.535 | - | - |
+| **โมเดล เฉพาะชั่วโมงที่ "ตอนนี้ยังไม่ตก"** (n = 3,480, ฝนเริ่มตก 256 ครั้ง) | **0.252** | **0.379** | 0.303 | 0.201 | 0.765 |
+| if-else เฉพาะกลุ่มเดียวกัน | 0.097 | 0.324 | 0.149 | - | - |
+
+สัดส่วนฝนเริ่มตกในกลุ่ม "ยังไม่ตก" = 0.074 (PR-AUC ของการเดาสุ่ม ≈ ค่านี้) จึงใช้แถวหนาเป็นตัวเลขหลักในรายงาน เพราะตัวเลขรวมถูกดันขึ้นจากชั่วโมงที่ฝนกำลังตกอยู่แล้ว
+
+| ตามฤดู (test, ที่ ON = 0.31) | สัดส่วนฝน | Precision | Recall | เตือน (ชม./วัน) | Precision / Recall (ยังไม่ตก) |
+|---|---|---|---|---|---|
+| ฤดูฝน (พ.ค.–ต.ค.) | 0.204 | 0.419 | 0.548 | 6.4 | 0.260 / 0.407 |
+| แล้ง/หนาว (พ.ย.–เม.ย.) | 0.042 | 0.303 | 0.324 | 1.1 | 0.191 / 0.225 |
+
+**จำลองลอจิกควบคุมราวบนชุด test (ทั้งหมด)**
+
+| ลอจิก | ราวอยู่ใต้ร่ม | เข้าที่ร่ม/วัน | ครอบคลุมฝนชั่วโมงหน้า | ครอบคลุมฝนที่กำลังจะเริ่มตก | ใต้ร่มแต่ชั่วโมงหน้าไม่ตก |
+|---|---|---|---|---|---|
+| เซนเซอร์ฝนอย่างเดียว | 13.7% | 1.53 | 53.5% | 0% | 46.6% |
+| AI อย่างเดียว | 26.2% | 0.72 | 61.0% | 46.9% | 68.2% |
+| เซนเซอร์ฝน + AI (ตามแผน) | 30.5% | 1.18 | 75.3% | 46.9% | 66.2% |
+
+เพิ่ม AI ทำให้ครอบคลุมฝนชั่วโมงหน้าเพิ่มจาก 53.5% เป็น 75.3% และเริ่มป้องกันฝนที่กำลังจะมาได้ แลกกับราวอยู่ใต้ร่มนานขึ้นกว่า 2 เท่า (ผ้าแห้งช้าลง) และเตือนเกินราว 2 ใน 3 ของชั่วโมงใต้ร่ม ฤดูแล้งเตือนผิดสัดส่วนสูงกว่า (78% ของชั่วโมงใต้ร่มไม่มีฝนชั่วโมงหน้า)
+
+**Ablation (เทรนซ้ำ 5 seed, PR-AUC เฉพาะ "ยังไม่ตก", ค่าเฉลี่ย ± SD)**
+
+| ชุดฟีเจอร์ | PR-AUC | อ่านผล |
+|---|---|---|
+| ครบทุกฟีเจอร์ | 0.211 ± 0.013 | จุดอ้างอิง |
+| ไม่มีความกด (dp1h, dp3h) | 0.201 ± 0.012 | ต่างกัน 0.010 ≈ 1 SD สรุปไม่ได้ว่า BMP280 ช่วย (ไม่ได้แปลว่าไม่ช่วย) |
+| ไม่มีเวลาของวัน | 0.144 ± 0.035 | ลดลงชัด |
+| ไม่มี DHT22 (t_c, rh) | 0.137 ± 0.045 | ลดลงชัด |
+| ความกดอย่างเดียว | 0.065 ± 0.004 | ต่ำกว่าเดาสุ่ม (0.074) |
+| เวลาของวันอย่างเดียว | 0.109 ± 0.038 | เล็กน้อยและแกว่ง |
+
+ความสำคัญของฟีเจอร์ (validation): `rh` 0.288, `hour_sin` 0.283, `hour_cos` 0.275, `t_c` 0.129, `dp1h` 0.050, `dp3h` 0.039 **สรุปสำหรับรายงาน:** โมเดลได้ความสามารถส่วนใหญ่จากความชื้น อุณหภูมิ และเวลาของวัน ส่วนความกดเพิ่มให้ในระดับที่อยู่ในช่วงความผันผวน BMP280 ยังเป็นเซนเซอร์ที่นับตามเกณฑ์ M1 และข้อมูลความกดที่เก็บไว้ก็มีประโยชน์ แต่ห้ามอ้างว่ามันทำให้ทำนายฝนแม่นขึ้น
+
+**ผลรอบแรก (แบ่งตามเวลา 28 พ.ย.) ไว้เทียบ:** ROC-AUC 0.805 (ใกล้เคียงรอบสอง จึงไม่น่ามีการรั่วของข้อมูลจากวิธีแบ่งบล็อก); ที่ ON = 0.08 recall 0.840 แต่เตือนบ่อยเกินไป (สัดส่วนฝนของ val 8% ทำให้เลือกเกณฑ์ต่ำเกินไป) จึงเปลี่ยนวิธีแบ่งและวิธีเลือกเกณฑ์
+
+**ใส่ใน gateway:** ทำแล้ว (ข้อ 2.14) ตัวแปรหลัก: `rain_model.h` ใน `include/`, `rain_ai.h`, ชั่วโมงท้องถิ่นจาก NTP (UTC+7), ทำนายเฉพาะเมื่อ `dp1h`, `dp3h`, t/rh ครบ, ใช้ ON/OFF จาก header (0.31 / 0.15)
+
+**สถานะการทดสอบ:** ผลโมเดลข้างบนมาจากข้อมูล Open-Meteo จริงที่คุณรันเอง ผมทดสอบ pipeline และโค้ด C ด้วยข้อมูลจำลองในเครื่องผู้ช่วยเท่านั้น ส่วนการทำนายบนบอร์ดด้วยค่าจริงยังไม่เคยเกิดขึ้น (ข้อ 2.14)
 
 **ข้อจำกัดที่ต้องเขียนในรายงาน**
 - ข้อมูลเทรนเป็น reanalysis ไม่ใช่เกจวัดฝน และไม่ใช่ข้อมูลจากเซนเซอร์ของเราเอง
 - DHT22 บนบอร์ดมักอ่านอุณหภูมิสูง/ความชื้นต่ำกว่าอากาศจริงเล็กน้อย (domain shift) ควรเทียบกับข้อมูลที่เก็บเองใน NETPIE
 - ประเมินแยกเฉพาะชั่วโมงที่ "ตอนนี้ยังไม่ตก" (กรณีที่ต้องทำนายล่วงหน้าจริง) เพราะรวมทั้งหมดจะดูดีเกินจริงจากฝนที่ตกต่อเนื่อง
+- การแบ่งแบบบล็อกทำให้ train/test มาจากช่วงเวลาปะปนกัน ผลไม่ใช่การทำนายอนาคตจริง ถ้าต้องการเช็กแบบนั้น ให้รันซ้ำด้วย `--split chrono` และรายงานทั้งสองแบบ
+- ช่วงทดสอบจริง (ปลาย พ.ย.–ธ.ค.) เป็นฤดูแล้ง/หนาว ให้ดูแถวฤดูแล้งในตารางแยกตามฤดู
 - ตอนเดโมจำลองฝนด้วยสเปรย์ + replay และต้องบอกตรง ๆ ในรายงาน
+- ตัวเลขความแม่นยำของ AI วัดบนชุด test ของข้อมูล Open-Meteo ไม่ใช่ข้อมูลที่เก็บเอง ถ้าจะให้ตรงเกณฑ์ "AI accuracy บนข้อมูลทดสอบของเราเอง" ควรเพิ่มผลจากข้อมูลจริงของเราใน NETPIE (เช่น replay)
+- ค่า `ai_us` (441 µs) เป็นเวลาเรียก `rain_predict()` พร้อม sin/cos หนึ่งครั้งบน ESP32 วัดซ้ำหลายครั้งก่อนใส่รายงาน
 
 ### 4.7 ลอจิกควบคุม
-- ISR ฝน -> เข้าที่ร่มทันที (ไม่ผ่านโมเดล)
-- P(ฝน) ≥ `RAIN_P_ON` (จากสคริปต์เทรน ค่าตั้งต้นในแผนเดิมคือ 0.6) และมีผ้าบนราว (`cloth` = true) -> เข้าที่ร่ม + แจ้งเตือน
-- P < `RAIN_P_OFF` (แผนเดิม 0.3) ต่อเนื่อง ~10 นาที ไม่มีฝน และแสงพอ -> ออกไปตาก
-- รออย่างน้อย 5 นาทีก่อนสลับตำแหน่งแต่ละครั้ง (hysteresis)
-- e-stop ISR -> หยุด servo ทันที
-- servo หมุนช้า ๆ ทีละองศา มี timeout ถ้านานเกินกำหนดให้หยุดและแจ้งเตือน (M7)
+
+ที่ทำแล้วใน `rain_ai.h` (ส่งเป็น `shade_advice`) และที่ยังต้องต่อเข้ากับ actuator
+
+- เซนเซอร์ฝนเปียก -> อยู่ที่ร่มทันที (ไม่ผ่านโมเดล ตอนนี้ตรวจแบบ polling ทุก 500 ms ยังไม่ใช่ ISR)
+- P(ฝน) ≥ `RAIN_P_ON` (0.31 จากสคริปต์เทรน) -> เข้าที่ร่มทันที
+- P < `RAIN_P_OFF` (0.15) หรือไม่มีผลทำนาย ต่อเนื่อง 10 นาที -> ออกไปตาก (ไม่ใช้ "ไม่มีผ้า/แสงพอ" ตอนนี้ แสงพอจะเพิ่มเมื่อมีเซนเซอร์แสง)
+- ระหว่าง OFF กับ ON -> คงสถานะเดิม
+- (ยังไม่ทำ) เข้าที่ร่มเฉพาะเมื่อมีผ้าบนราว (`cloth` = true)
+- (ยังไม่ทำ) e-stop ISR -> หยุด servo ทันที
+- (ยังไม่ทำ) servo หมุนช้า ๆ ทีละองศา มี timeout ถ้านานเกินกำหนดให้หยุดและแจ้งเตือน (M7)
 
 ### 4.8 ฟิลด์ JSON ที่ gateway ส่งขึ้น NETPIE
 
@@ -1371,8 +1784,9 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 | `w_g` (กรัมโดยประมาณ), `cloth` | load cell (node) | ✅ |
 | `rain`, `rain_raw` | เซนเซอร์ฝน (gateway) | ✅ |
 | `pressure_hpa`, `bmp_t_c`, `hist_min`, `dp1h_hpa`, `dp3h_hpa`, `dp1h_ok`, `dp3h_ok` | BMP280 (gateway) | ✅ (`dp*_hpa` มีเมื่อสะสมครบเวลา) |
-| `light_raw` | KY-018 | ☐ |
-| `p_rain` (0–1), `rack_pos` (`"sun"` / `"shade"`) | AI / servo | ☐ |
+| `ai_ready`, `ai_test`, `p_rain`, `ai_us`, `shade_advice` | AI (gateway) | ✅ ส่งแล้ว (`p_rain` มีเมื่อ `ai_ready` เป็น true) |
+| `lux` | BH1750 | ☐ |
+| `rack_pos` (`"sun"` / `"shade"`) | servo | ☐ |
 
 ### 4.9 ความเสี่ยงและแผนสำรอง
 
@@ -1386,6 +1800,8 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 | ฤดูนี้ไม่มีฝนจริง | จำลองฝนด้วยสเปรย์ + replay ข้อมูลความกด และบอกในรายงาน |
 | Wi-Fi มหาวิทยาลัยใช้ไม่ได้ | ใช้ hotspot มือถือ (2.4 GHz) และเตรียมวิดีโอสำรอง |
 | เวลาไม่พอ | ตัดตามลำดับ: node ตัวที่สอง (ได้ 2 คะแนนด้วย node จำลองแทน) -> E4 -> E3 -> E5 ห้ามตัด: เซนเซอร์ 5 ชนิด, actuator, AI ที่คุม actuator, cloud + dashboard, Discord, Git ของทุกคน |
+| ฮาร์ดแวร์ actuator ยังไม่เสร็จใน 3 วัน | ทำกลไกแบบเล็กที่สุดก่อน (ตะเกียบติดแขน servo, ไม่ต้องรวม load cell) ให้ปิดลูปกับเซนเซอร์ฝนก่อน แล้วค่อยต่อ AI ถ้าติดจริงให้ใช้ actuator อื่นที่นับตามเกณฑ์ (ข้อ 4.10) |
+| gateway ดับระหว่าง field test | จ่ายไฟจากที่ชาร์จ/power bank ที่ไม่ถูกถอด ตรวจ `contiguous`/`hist_min` ใน Shadow ว่าไม่รีเซ็ต เตรียมวัดเวลาที่เริ่มและจบ |
 
 ### 4.10 ตัวเลือกที่ยังไม่ตัดสินใจ (เก็บไว้ก่อน)
 
@@ -1399,6 +1815,8 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 | รัน AI บน gateway | TFLite Micro / MLP เขียน forward pass เอง | ข้อ 4.6 |
 | TLS ของ Discord | `setInsecure()` (ต้นแบบ ต้องระบุในรายงาน) / `setCACert` (ถ้าทำ E5) | ข้อ 2.10 |
 | Actuator ถ้า servo ไม่ทัน | ทางเลือกอื่นที่นับเป็น actuator ตามเกณฑ์ (เช่น มอเตอร์ DC, ปั๊ม, solenoid) | ระบุไว้ในเกณฑ์ M2 |
+| เซนเซอร์แสง | BH1750 (แนะนำ) / KY-018 (ที่มีอยู่) | ข้อ 2.15 |
+| Replay ของ AI ตอนเดโม | ป้อนฟีเจอร์ชั่วโมงก่อนฝนตกจริงจากข้อมูล Open-Meteo ผ่านคำสั่ง `fake` (ต้องขยายให้ป้อน t และ hour) / เดโมเฉพาะเซนเซอร์ฝน (หยดน้ำ) | ข้อ 2.14 |
 
 ### 4.11 แนวทาง servo ที่เคยคิดไว้ (พักไว้)
 
@@ -1416,12 +1834,12 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 
 | ข้อ | เป้าหมาย | สถานะ |
 |---|---|---|
-| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, KY-018 | ◐ ใช้งานได้ 4 ชนิด (load cell + DHT22 ที่ node, ฝน + BMP280 ที่ gateway) เหลือ KY-018 |
-| M2 | Actuator ≥1 (เช่น servo) | ☐ (รอตัดสินใจกลไก ข้อ 4.10) |
+| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, เซนเซอร์แสง | ◐ ใช้งานได้ 4 ชนิด (load cell + DHT22 ที่ node, ฝน + BMP280 ที่ gateway) เหลือเซนเซอร์แสง (BH1750 ข้อ 2.15) |
+| M2 | Actuator ≥1 (เช่น servo) | ☐ **เส้นทางวิกฤต** (ข้อ 4.11) |
 | M3 | Node -> Gateway | ✅ ESP-NOW |
-| M4 | AI closed loop (ทำนายฝน -> actuator) | ☐ |
+| M4 | AI closed loop (ทำนายฝน -> actuator) | ◐ AI รันบน gateway และส่ง `shade_advice` ได้แล้ว ขาด actuator ที่รับคำสั่ง |
 | M5 | Cloud + Dashboard | ✅ ขึ้น NETPIE dashboard และตั้ง Schema ให้เก็บข้อมูลอนุกรมเวลาแล้ว (ดูกราฟ `pressure_hpa` ได้) |
-| M6 | Notification: Discord webhook (LINE Notify ปิดบริการแล้ว) | ☐ |
+| M6 | Notification: Discord webhook (LINE Notify ปิดบริการแล้ว) | ☐ **เส้นทางวิกฤต** (ข้อ 2.10) |
 | M7 | Safety: DC เท่านั้น, timeout, e-stop, แยกน้ำจากอิเล็กทรอนิกส์, แบตมี protection | ☐ |
 | M8 | Git ของทุกคน | ◐ |
 | Scalability | `node_id` ในข้อความ (1 คะแนน) / node จำลอง (2) / node จริง 2 ตัว (3) | ✅ ระดับ 1 |
@@ -1431,25 +1849,32 @@ Embedded Depth เลือก 5 ข้อ (แต่ละข้อ 2 คะแ
 | ข้อ | ทำอย่างไร | สถานะ |
 |---|---|---|
 | E1 RTOS | gateway แยก 4 tasks (`rx_task`, `ai_task`, `act_task`, `notify_task`) ผ่าน queue/semaphore พร้อมเหตุผลของ priority | ☐ (มี queue แล้ว) |
-| E2 Interrupt | ISR ฝน (DO) และ e-stop -> semaphore | ☐ |
+| E2 Interrupt | ISR ฝน (DO) และ e-stop -> semaphore | ☐ (ตอนนี้ polling ทุก 500 ms) |
 | E5 Security | MQTT over TLS (พอร์ต 1884) + secrets แยกไฟล์ใน .gitignore | ◐ (secrets แยกไฟล์แล้ว) |
-| E7 On-device AI | โมเดลรันบน gateway | ☐ |
+| E7 On-device AI | โมเดลรันบน gateway | ✅ รันบนบอร์ดแล้ว (`rain_predict()` ~441 µs) ต้องเดโมผลทำนายด้วยค่าจริง/replay และอธิบายโมเดลได้ |
 | E4 Reliable comm | ACK/retry ระหว่าง node-gateway + buffer เมื่อเน็ตหลุด | ☐ (มี seq/lost แล้ว) |
 
 ---
 
 ## 6. Metrics, Test plan และรายงาน
 
-**Metrics (ต้องวัดอย่างน้อย 3 อย่างด้วยข้อมูลจริง และวัดซ้ำรายงาน mean/min/max)**
-- Packet delivery rate node -> gateway (คำนวณจาก `lost` กับ `seq`)
-- Latency sensor -> dashboard และ ฝนตรวจพบ -> servo เริ่มหมุน
-- ความแม่นยำ DHT22/load cell เทียบเครื่องอ้างอิง
-- AI precision/recall เทียบ baseline if-else
-- Uptime จากการรันต่อเนื่อง
+**Metrics:** เกณฑ์ต้องวัดอย่างน้อย 3 อย่างจากรายการนี้ด้วยข้อมูลจริง และบอกวิธีวัด (ควรวัดซ้ำและรายงาน mean/min/max)
 
-**Test plan:** ปกติ (ฝนจำลองด้วยสเปรย์ -> ราวเข้าที่ร่ม), edge (แผ่นฝนเปียกค้าง, ผ้าหนักเบาต่างกัน), failure (Wi-Fi หลุด, ถอดเซนเซอร์, ไฟดับแล้วกลับมาต้อง recover เอง, servo ติดขัด)
+| Metric | วิธีวัด | สถานะ |
+|---|---|---|
+| AI precision/recall | ชุด test ของ Open-Meteo (ข้อ 4.6) ที่ ON = 0.31 และเฉพาะกลุ่ม "ยังไม่ตก" | ✅ มีแล้ว (ควรเพิ่มผลบนข้อมูลของเราเองถ้าทำ replay) |
+| Packet delivery rate node -> gateway | จาก `lost` และ `seq` ในรอบ field test (ไม่รีบูต) | ☐ |
+| Uptime | จาก field test ≥24 ชม. (เวลาเริ่ม/จบ, `hist_min`, `seq`) | ☐ |
+| End-to-end latency | sensor -> dashboard (หรือ sensor -> actuator) จับเวลาจาก timestamp ซ้ำหลายครั้ง | ☐ |
+| ความแม่นยำเซนเซอร์เทียบเครื่องอ้างอิง | DHT22 เทียบเทอร์โมมิเตอร์/ไฮโกรมิเตอร์; BMP280 เทียบแอป/เครื่องวัดความกดจริง; ตรวจผ้า 20 ครั้ง | ☐ (BMP280 กับ Open-Meteo ยังไม่ได้เทียบ และ Open-Meteo ไม่ใช่เครื่องมือวัดจริง) |
+| เวลาทำนายบนบอร์ด (เพิ่มเติม ไม่อยู่ในรายการเกณฑ์) | `ai_us` ใน Shadow/Serial วัดหลายครั้ง | ◐ 441 µs ครั้งเดียว |
 
-**รายงาน/ส่งงาน:** ระบุบทบาทสมาชิกทุกคน, ประกาศ AI tools ที่ใช้, อ้างอิงโค้ด/ไลบรารี, เทียบกับงานที่มีอยู่แล้ว, ห้าม commit รหัส Wi-Fi/API key/token
+**Test plan:**
+- **ปกติ:** หยดน้ำ/สเปรย์ที่เซนเซอร์ฝน -> ราวเข้าที่ร่ม -> Discord แจ้ง -> dashboard เปลี่ยน; ฝนหยุด -> ออกไปตากหลัง 10 นาที
+- **Edge:** แผ่นฝนเปียกค้าง, ผ้าหนักเบาต่างกัน, ผ้าเอาออกกลางทาง, `fake` ค่า dp ติดลบแรง
+- **Failure (ทำและบันทึกขั้นตอน + ผลให้ครบ):** Wi-Fi/hotspot หลุดแล้วกลับ (บอร์ดต้อง reconnect เอง), ถอด DHT22 หรือ BMP280 (ระบบต้องไม่ค้าง และ `ai_ready` ต้องเป็น false), ไฟ gateway ดับแล้วเปิดใหม่ (ประวัติต้องกลับมา และข้อมูลต่อได้เอง), servo ติดขัด (ต้องหยุดตาม timeout และแจ้งเตือน)
+
+**รายงาน/ส่งงาน:** ระบุบทบาทสมาชิกทุกคน, ประกาศ AI tools ที่ใช้ (เช่น Claude), อ้างอิงโค้ด/ไลบรารีและแหล่งข้อมูล (Open-Meteo, ERA5), เทียบกับงานที่มีอยู่แล้ว, ห้าม commit รหัส Wi-Fi/API key/token/URL ของ Discord webhook ผลที่ใส่ได้ทันที: ตารางผลโมเดลและ ablation (ข้อ 4.6), ลอจิกควบคุมเซนเซอร์ฝนอย่างเดียว vs เซนเซอร์ฝน + AI, ข้อจำกัดที่ระบุไว้, ผลทดสอบเซนเซอร์ (ข้อ 2.13)
 
 ---
 
