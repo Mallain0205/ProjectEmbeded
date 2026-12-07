@@ -7,6 +7,9 @@
 #include <math.h>
 #include "HX711.h"
 #include "messages.h"
+#include "secrets.h"        // WIFI_SSID / WIFI_PASS / OTA_PASS (ไฟล์เดียวกับ gateway ห้าม commit)
+#include <ArduinoOTA.h>      // อัปโหลดโค้ดผ่าน Wi-Fi (OTA)
+#include "remote_console.h"   // ต้องอยู่หลัง #include ทั้งหมด (มี #define Serial Console ท้ายไฟล์)
 
 #define DHT_PIN 27
 #define HX_DT   25
@@ -40,6 +43,12 @@ int   confirmCount = 0;
 float lastRaw = 0, lastDrop = 0;
 bool  hxOk = false;
 
+// ---------- คำสั่งระยะไกล (gateway -> node ผ่าน ESP-NOW) ----------
+uint8_t gwMac[6] = {0};              // เรียนรู้จากแพ็กเก็ตคำสั่งตัวแรก
+volatile bool haveGwMac = false;
+QueueHandle_t cq;                    // คิวคำสั่งจาก callback -> loop
+bool rebootRequested = false;
+
 bool hxReady() { return scale.wait_ready_timeout(1000); }  // กันค้างตอนไม่มี HX711
 float readRaw(int n) { return (float)scale.read_average(n); }
 
@@ -57,9 +66,9 @@ void loadSettings() {
   prefs.end();
 }
 
-void handleSerial() {
-  if (!Serial.available()) return;
-  String cmd = Serial.readStringUntil('\n');
+// รันคำสั่ง 1 คำสั่ง (ใช้ร่วมกันทั้ง Serial และคำสั่งระยะไกล)
+void runCommand(String cmd) {
+  cmd.replace("\"", "");
   cmd.trim();
   if (cmd.length() == 0) return;
 
@@ -126,9 +135,88 @@ void handleSerial() {
     clothPresent = false; confirmCount = 0;
     Serial.println("ล้างค่าแล้ว (baseline จะตั้งอัตโนมัติรอบถัดไป โดยสมมติว่าไม่มีผ้า)");
 
+  } else if (cmd == "info") {                    // สถานะทั่วไป (ไว้เช็กตอนไม่ได้ต่อคอม)
+    Serial.printf("INFO node: up=%lus heap=%u hx=%d baseline=%s signal=%.0f cpg=%.0f cloth=%d seq=%u ch=%d wifi=%d gw=%s\n",
+                  (unsigned long)(millis() / 1000UL), (unsigned)ESP.getFreeHeap(), (int)hxOk,
+                  haveBaseline ? "มี" : "ไม่มี", signalCounts, countsPerG, (int)clothPresent,
+                  (unsigned)seq, (int)WiFi.channel(), (int)(WiFi.status() == WL_CONNECTED), haveGwMac ? "รู้จัก" : "ยังไม่รู้จัก");
+
+  } else if (cmd == "reboot") {
+    Serial.println("REBOOT: node จะรีบูตใน 1 วินาที");
+    rebootRequested = true;
+
   } else {
-    Serial.println("คำสั่ง: t=ไม่มีผ้า(ตั้ง baseline) | p=แขวนผ้าแล้ว(วัดสัญญาณ) | c<กรัม> | r=ดูค่า | s=สถิติ | x=ล้าง");
+    Serial.println("คำสั่ง: t=ไม่มีผ้า(ตั้ง baseline) | p=แขวนผ้าแล้ว(วัดสัญญาณ) | c<กรัม> | r=ดูค่า | s=สถิติ(~10 วิ) | x=ล้าง | info | reboot");
   }
+}
+
+void handleSerial() {
+  if (!Serial.available()) return;
+  String cmd = Serial.readStringUntil('\n');
+  cmd.trim();
+  if (cmd.length() == 0) return;
+  runCommand(cmd);
+  if (rebootRequested) { delay(500); ESP.restart(); }
+}
+
+// ---------- รับคำสั่ง / ตอบกลับผ่าน ESP-NOW ----------
+// callback รันใน Wi-Fi task: ห้ามรันคำสั่งที่นี่ (บางคำสั่งบล็อกนานหลายวินาที) แค่ตรวจแล้วโยนเข้าคิว
+void onNodeRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
+  if (len != (int)sizeof(CmdMsg) || data[0] != MSG_CMD) return;
+  CmdMsg c;
+  memcpy(&c, data, sizeof(c));
+  if (c.key != (uint32_t)CMD_KEY) return;               // คีย์ไม่ตรง ทิ้ง
+  memcpy(gwMac, info->src_addr, 6);                     // จำ MAC ของ gateway ไว้ตอบกลับ
+  haveGwMac = true;
+  xQueueSend(cq, &c, 0);
+}
+
+void sendReply(uint16_t id, String text) {
+  if (!haveGwMac) return;
+  if (!esp_now_is_peer_exist(gwMac)) {
+    esp_now_peer_info_t p = {};
+    memcpy(p.peer_addr, gwMac, 6);
+    p.channel = 0;   // 0 = ใช้ช่องปัจจุบัน (ตาม AP)
+    p.ifidx = WIFI_IF_STA;
+    p.encrypt = false;
+    if (esp_now_add_peer(&p) != ESP_OK) return;
+  }
+  if (text.length() == 0) text = "(ไม่มีข้อความตอบกลับ)";
+  const size_t MAXB = (size_t)REPLY_CHUNK * 4;           // ตอบได้สูงสุด 4 ชิ้น
+  if (text.length() > MAXB) {
+    size_t cut = MAXB;
+    while (cut > 0 && (((uint8_t)text[cut]) & 0xC0) == 0x80) cut--;   // ไม่ตัดกลางตัวอักษร UTF-8
+    text = text.substring(0, cut);
+  }
+  size_t total = (text.length() + REPLY_CHUNK - 1) / REPLY_CHUNK;
+  for (size_t i = 0; i < total; i++) {
+    ReplyMsg r = {};
+    r.magic = MSG_REPLY;
+    r.key = (uint32_t)CMD_KEY;
+    r.id = id;
+    r.idx = (uint8_t)i;
+    r.total = (uint8_t)total;
+    size_t off = i * REPLY_CHUNK;
+    size_t n = text.length() - off;
+    if (n > REPLY_CHUNK) n = REPLY_CHUNK;
+    r.len = (uint8_t)n;
+    memcpy(r.text, text.c_str() + off, n);
+    esp_now_send(gwMac, (uint8_t *)&r, sizeof(r));
+    delay(10);                                           // เว้นนิดให้คิวส่งของ ESP-NOW ไม่ล้น
+  }
+}
+
+void handleRemoteCmd() {
+  CmdMsg c;
+  if (xQueueReceive(cq, &c, 0) != pdTRUE) return;
+  c.text[CMD_TEXT_MAX - 1] = 0;
+  String cmd = String(c.text);
+  Serial.printf("[REMOTE] %s\n", cmd.c_str());           // echo ลง Serial จริง (ยังไม่ได้ดักเก็บ)
+  Serial.captureStart();
+  runCommand(cmd);
+  String out = Serial.captureTake();
+  sendReply(c.id, out);
+  if (rebootRequested) { delay(300); ESP.restart(); }
 }
 
 // เรียกประมาณทุก 1 วินาที
@@ -165,6 +253,60 @@ void updateCloth() {
   }
 }
 
+// ---------- Wi-Fi + OTA (node ต่อ hotspot ตัวเดียวกับ gateway) ----------
+// ต่อ AP เดียวกัน = ช่อง (channel) ตรงกันเอง ESP-NOW จึงใช้ช่องของ AP โดยไม่ต้องล็อก WIFI_CH
+// WIFI_CH ใช้เป็นช่องสำรองเฉพาะตอนต่อ Wi-Fi ไม่ได้เท่านั้น
+#ifndef OTA_PASS
+#error "ใส่ #define OTA_PASS \"รหัสผ่าน\" ใน include/secrets.h (ห้าม commit)"
+#endif
+#define OTA_HOSTNAME "drywise-node"
+static bool otaStarted = false;
+static uint32_t lastWifiTry = 0;
+
+static void otaBegin() {
+  ArduinoOTA.setHostname(OTA_HOSTNAME);
+  ArduinoOTA.setPassword(OTA_PASS);
+  ArduinoOTA.onStart([]() { Serial.println("OTA: เริ่มอัปโหลด"); });
+  ArduinoOTA.onEnd([]() { Serial.println("OTA: เสร็จ กำลังรีบูต"); });
+  ArduinoOTA.onError([](ota_error_t e) { Serial.printf("OTA: error %u\n", (unsigned)e); });
+  ArduinoOTA.begin();
+  otaStarted = true;
+  Serial.printf("OTA: พร้อม host=%s.local ip=%s ch=%d\n", OTA_HOSTNAME,
+                WiFi.localIP().toString().c_str(), (int)WiFi.channel());
+}
+
+// เรียกครั้งเดียวใน setup() ก่อน esp_now_init()
+static void wifiBegin() {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  lastWifiTry = millis();
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 10000UL) delay(250);
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("WiFi OK ch=%d ip=%s (ESP-NOW ใช้ช่องนี้)\n", (int)WiFi.channel(),
+                  WiFi.localIP().toString().c_str());
+  } else {
+    WiFi.disconnect();
+    esp_wifi_set_promiscuous(true);
+    esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
+    esp_wifi_set_promiscuous(false);
+    Serial.printf("WiFi ต่อไม่ได้ ใช้ช่องสำรอง WIFI_CH=%d และลองใหม่ทุก 30 วินาที\n", WIFI_CH);
+  }
+}
+
+// เรียกต้น loop(): รับ OTA เมื่อต่อ Wi-Fi อยู่ ถ้าหลุดจะลองต่อใหม่ทุก 30 วินาที (ไม่บล็อก)
+static void wifiTick() {
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!otaStarted) otaBegin();
+    ArduinoOTA.handle();
+    return;
+  }
+  if (millis() - lastWifiTry >= 30000UL) {
+    lastWifiTry = millis();
+    WiFi.begin(WIFI_SSID, WIFI_PASS);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   delay(1000);
@@ -174,21 +316,22 @@ void setup() {
   Serial.printf("cloth detect: baseline=%s signal=%.0f (พิมพ์คำสั่งใดก็ได้เพื่อดูวิธีใช้)\n",
                 haveBaseline ? "จากที่เก็บไว้" : "ยังไม่มี", signalCounts);
 
-  WiFi.mode(WIFI_STA);
-  esp_wifi_set_promiscuous(true);
-  esp_wifi_set_channel(WIFI_CH, WIFI_SECOND_CHAN_NONE);
-  esp_wifi_set_promiscuous(false);
+  wifiBegin();
 
+  cq = xQueueCreate(3, sizeof(CmdMsg));
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW init failed");
+  esp_now_register_recv_cb(onNodeRecv);
   esp_now_peer_info_t peer = {};
   memcpy(peer.peer_addr, GW_MAC, 6);
-  peer.channel = WIFI_CH;
+  peer.channel = 0;   // 0 = ใช้ช่องปัจจุบัน (ตาม AP)
   peer.encrypt = false;
   esp_now_add_peer(&peer);
 }
 
 void loop() {
+  wifiTick();
   handleSerial();
+  handleRemoteCmd();
 
   static uint32_t lastCloth = 0, lastSend = 0;
   uint32_t now = millis();

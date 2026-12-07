@@ -1,7 +1,7 @@
 # DryWise: ราวตากผ้าหมุนหนีฝน (Prototype)
 
 โน๊ตโปรเจกต์ Embedded System (CEDT) Final Project 2026
-อัปเดตล่าสุด: 5 ธ.ค. 2026 (เสาร์) เหลือเวลา 3 วันถึงวันนำเสนอและวันส่งงาน อังคาร 8 ธ.ค.
+อัปเดตล่าสุด: 7 ธ.ค. 2026 (จันทร์) เหลือเวลา 1 วันถึงวันนำเสนอและวันส่งงาน อังคาร 8 ธ.ค. (field test เริ่มแล้วตั้งแต่ตี 1 วันนี้ และเพิ่มคอนโซลสั่งงานระยะไกลแล้ว ดูข้อ 2.17, OTA ดูข้อ 2.18 และรายการงานเรียงง่าย→ยากที่ข้อ 4.3)
 
 ---
 
@@ -27,7 +27,7 @@
 | ส่วนงาน | สถานะ | หมายเหตุ |
 |---|---|---|
 | หัวข้อ DryWise, Proposal, Checkpoint video | ✅ | ส่งครบแล้ว |
-| PlatformIO โปรเจกต์เดียว 2 env (node / gateway) | ✅ | บอร์ด ESP32 DevKit ปกติ 2 ตัว (`esp32dev`) |
+| PlatformIO โปรเจกต์เดียว 2 env (node / gateway) | ✅ | บอร์ด ESP32 DevKit ปกติ 2 ตัว (`esp32dev`) เพิ่ม env `gateway_ota` / `node_ota` สำหรับอัปโหลดผ่าน Wi-Fi (ข้อ 2.18 ยังไม่ได้ทดสอบ) |
 | Node: DHT22 -> ESP-NOW (มี node_id, seq) | ✅ | |
 | Node: Load cell 1 kg + HX711 ตรวจ "มีผ้า/ไม่มีผ้า" | ◐ | ทำงานบนโต๊ะแล้ว (ผ้าทำให้ค่าดิบลดราว 37,000 count, นอยส์ sd ~19–38 count) เกณฑ์สุดท้ายต้องตั้งใหม่หลังติดตั้งกับโครงจริง (ข้อ 2.11) |
 | Gateway: เซนเซอร์ฝน + MQTT ไป NETPIE | ✅ | ทดสอบแล้วว่าแห้ง/เปียกตรวจเจอ (ยังไม่ได้เก็บตัวเลขเป็น metric ข้อ 2.13) |
@@ -36,23 +36,25 @@
 | **โมเดล AI ทำนายฝน (เทรนจากข้อมูล Open-Meteo จริง)** | ✅ | รันแล้ว 2 รอบ แบ่งแบบบล็อก ROC-AUC 0.799 ใช้เป็นต้นแบบ ความกดช่วยน้อย (ข้อ 4.6) |
 | **AI บน gateway (`rain_ai.h` + `main.cpp`)** | ◐ | รันบนบอร์ดแล้ว: โหลดโมเดล, เวลาไทยจาก NTP, ทำนาย 441 µs, ส่ง `p_rain`/`shade_advice` ขึ้น NETPIE แต่ **ยังไม่เคยทำนายด้วยค่าจริง** เพราะประวัติความกดยังไม่ครบ ~3 ชม. (ข้อ 2.14) |
 | Replay ข้อมูลฝนสำหรับเดโม (ป้อนฟีเจอร์ชั่วโมงก่อนฝนตกจริง) | ☐ | `fake` ป้อนได้แค่ dp1h/dp3h/rh ยังไม่พอทำให้ AI สั่งเข้าที่ร่ม (ข้อ 2.14) |
-| เซนเซอร์แสง (ชนิดที่ 5 ของ M1) | ☐ | ตัดสินใจซื้อ BH1750 (BH1750FVI/GY-302) ยังไม่ได้ต่อ (ข้อ 2.15) |
-| **Servo + กลไกราว + e-stop (M2, M4, M7)** | ☐ | **เส้นทางวิกฤต** ยังไม่ได้ทำ ตอนนี้ AI ส่งได้แค่ "คำแนะนำ" (ข้อ 4.11) |
-| **Discord แจ้งเตือน (M6)** | ☐ | **เส้นทางวิกฤต** (ข้อ 2.10) |
+| เซนเซอร์แสง (ชนิดที่ 5 ของ M1) | ✅ | BH1750 ที่ **gateway** ต่อและทดสอบแล้ว (I2C ร่วม BMP280) อ่านได้ ~70 lux ในห้อง ส่งฟิลด์ `lux` และเว็บแสดง `lux` แล้ว (เลิกใช้ `light_raw` / KY-018) node ไม่ต้องแก้ ยังไม่ได้ตั้งเกณฑ์ "แสงพอ" ในลอจิก (ข้อ 2.15, 2.16) |
+| **Servo + กลไกราว + e-stop (M2, M4, M7)** | ◐ | **เส้นทางวิกฤต** เปลี่ยนมาใช้ MG996R แบบ **360° หมุนต่อเนื่อง** คุมด้วยทิศทาง + เวลา (กางออก `write(1)` 740 ms / หุบเข้าร่ม `write(179)` 750 ms) มีตัวแปรตำแหน่ง `rackPos` หุบเองเมื่อเซนเซอร์ฝนเปียก และสั่งด้วยคำ (`sun` `shade` `auto` `estop` ...) เขียนโค้ดแล้ว **ยังไม่ได้ build/รันบนบอร์ดกับโค้ดชุดนี้** อาการเดิม (ไม่หมุน/บอร์ดค้าง) วินิจฉัยว่าไฟไม่พอ ต้องแยกไฟ servo (ข้อ 2.16) และ**ยังไม่มีกลไกราว** (ข้อ 4.11) **อัปเดต 7 ธ.ค.:** ต่อ power bank แล้ว (ไฟพอ) แต่ servo **ยังไม่หมุน** สมมติฐานตอนนี้คือสงสัยโค้ด (`servo_pwm.h` / ลอจิก `act_task`) มากกว่าไฟ ยังไม่ได้แก้ ต้องแยกทดสอบ servo เปล่าเทียบกับ gateway (ข้อ 4.3 ลำดับ 14) |
+| **Discord แจ้งเตือน (M6)** | ✅ | **อัปโหลดลงบอร์ดแล้วและแจ้งเตือนได้จริง (7 ธ.ค. ~09:23–09:31)** ยืนยันแล้ว 3 ประเภท: เริ่มทำงาน, AI ทำนายฝน (ติดป้ายค่าจำลอง), ราวเข้าที่ร่ม ยังไม่ได้ทดสอบ: ฝนจริงที่เซนเซอร์, ราวออกไปตาก, e-stop, node ออฟไลน์/กลับมา, `discord test`, ค่า stack/heap (ข้อ 2.10) |
+| **คอนโซลสั่งงานระยะไกล (แทน Serial Monitor)** | ✅ | สั่งได้ทั้ง gateway และ node จากหน้าเว็บ ผลลัพธ์ขึ้นเป็นล็อก ใช้ตอนบอร์ดต่อ power bank ไม่ต่อคอม ผู้ใช้ทดสอบแล้วใช้งานได้ (ข้อ 2.17) ยังไม่ได้บันทึกผลทดสอบรายคำสั่ง |
+| **OTA: อัปโหลดโค้ดผ่าน Wi-Fi (gateway + node)** | ◐ | **เขียนโค้ดแล้วทั้งสองบอร์ด (7 ธ.ค.)** ใช้ `ArduinoOTA` (host `drywise-gw.local` / `drywise-node.local`) และให้ node ต่อ hotspot ตัวเดียวกับ gateway (ESP-NOW ตามช่องของ hotspot เอง) **อัปโหลดลงบอร์ดแล้วทั้งสองตัว ผู้ใช้แจ้งว่าใช้ได้ (7 ธ.ค. gateway ~16:54–16:57, node ~16:58–17:00)** ยังเหลือยืนยัน `info` (`ch=` ตรงกัน) และทดสอบอัปโหลดผ่าน Wi-Fi จริง (ตารางทดสอบข้อ 2.18) รอบแรกต้องอัปโหลดผ่าน USB ก่อน ผู้ใช้ตัดสินใจอัปโหลดระหว่าง field test โดยยอมรับช่องว่างของข้อมูล (ข้อ 2.18, 4.3) |
 | FreeRTOS tasks / ISR / TLS (E1/E2/E5) | ☐ | ตอนนี้ใช้ queue + Arduino loop |
 | เว็บ Next.js + TypeScript | ◐ | ต้องแก้ `types.ts` และเกณฑ์ใน `page.tsx` ให้ตรงกับโมเดล (ข้อ 2.14) |
 | Deploy Vercel | ☐ | ทางเลือก ยังไม่ตัดสินใจ |
 | Git: commit ของทุกคน + ไม่มี secrets | ◐ | ตรวจก่อนส่ง (M8) |
-| Field test ต่อเนื่อง ≥24 ชม. | ☐ | ต้องเริ่มไม่ช้ากว่าเที่ยง 6 ธ.ค. (ข้อ 4.4) |
+| Field test ต่อเนื่อง ≥24 ชม. | ◐ | **เริ่มแล้ว ตั้งแต่ตี 1 จันทร์ 7 ธ.ค.** ครบ 24 ชม. ราวตี 1 อังคาร 8 ธ.ค. **มีเหตุการณ์ที่ต้องบันทึกในรายงาน:** gateway รีบูต ~09:23 จากการอัปโหลดโค้ด Discord (node ยังส่งข้อมูลต่อเนื่อง) และมีช่วงค่าจำลอง AI (`fake`) เริ่ม ~09:31 นาน 15 นาที (ดูข้อ 4.3) ข้อมูลช่วงนั้นห้ามนับเป็นผลของจริง |
 | Metrics ≥3 อย่างด้วยข้อมูลจริง | ◐ | มีผลโมเดลแล้ว ขาด PDR / uptime / latency / ความแม่นยำเซนเซอร์ (ข้อ 6) |
 | รายงาน ≤10 หน้า, สไลด์, วิดีโอ 3–5 นาที, peer evaluation, จองคิวนำเสนอ | ☐ | |
 
-เซนเซอร์ที่ใช้งานได้แล้วมี **4 ชนิด** (DHT22 + load cell ที่ node, ฝน + BMP280 ที่ gateway) เหลือเซนเซอร์แสงอีกตัวจะครบ 5 ชนิดตามเกณฑ์ M1
+เซนเซอร์ที่ใช้งานได้แล้วมี **5 ชนิด** (DHT22 + load cell ที่ node, ฝน + BMP280 + BH1750 ที่ gateway) ครบตามเกณฑ์ M1
 
 **เส้นทางวิกฤตใน 3 วันสุดท้าย (ขาดแล้วโดนหักหรือเสียคะแนนก้อนใหญ่)**
-1. **Actuator + ปิดลูป AI -> actuator (M2, M4)** พร้อม e-stop/timeout (M7) ตอนนี้ยังไม่มีอะไรหมุนจริง
+1. **Actuator + ปิดลูป AI -> actuator (M2, M4)** พร้อม e-stop/timeout (M7) โค้ดใน gateway เขียนใหม่สำหรับ servo 360° แล้ว (ข้อ 2.16) ผลทดสอบ servo เปล่าตามไฟล์สรุป `MG996R_360_Servo_Control_Summary.md` หมุนไป–กลับได้ เหลือแยกไฟ servo, ทดสอบกับ gateway จริง และทำกลไก
 2. **Discord (M6)**
-3. **เซนเซอร์แสง (M1)** ให้ครบ 5 ชนิด
+3. **เซนเซอร์แสง (M1)** ✅ ทำแล้ว (BH1750 ทดสอบแล้ว เซนเซอร์ครบ 5 ชนิด)
 4. **Git (M8):** commit ของทุกคน และไม่มี secrets
 5. **Field test ≥24 ชม.** (Field Testing ระดับ 2 จาก 3 คะแนน) และ **metrics ≥3 อย่าง** (4 คะแนน)
 6. **ชุดส่งงานวันที่ 8 ธ.ค.:** รายงาน สไลด์ วิดีโอ โค้ด + ลิงก์ Git peer evaluation และจองคิวนำเสนอ
@@ -99,15 +101,16 @@
 | อุปกรณ์ | ขา |
 |---|---|
 | KY-018 (S) | GPIO34 (ADC1) ไฟ 3V3 |
-| ปุ่ม e-stop | GPIO26 (INPUT_PULLUP, ISR) |
-| Servo signal | GPIO18 |
+| ปุ่ม e-stop | GPIO26 (INPUT_PULLUP, ISR) **ยังไม่มีปุ่ม ตอนนี้ใช้ปุ่มบนเว็บแทน** โค้ดมี `ESTOP_BTN_PIN` (-1 = ปิด) ตั้งเป็น 26 เมื่อมีปุ่ม |
+| Servo MG996R (แบบ 360°) | signal (ส้ม/เหลือง) -> **GPIO13 (D13)**, V+ (แดง) -> **ไฟ 5 V แยก** (power bank หรืออแดปเตอร์ 5 V ≥ 2 A) **ไม่ผ่านบอร์ด**, GND (น้ำตาล) -> GND ของแหล่งไฟ และ **ต้องต่อ GND ร่วมกับบอร์ด**, ตัวเก็บประจุ 1000 µF 16 V คร่อม V+/GND ใกล้ servo (ขายาว = +) (ดูข้อ 2.16) |
+| BH1750 (GY-302) | VCC -> 3V3, GND -> GND, SDA -> GPIO21, SCL -> GPIO22 (ร่วมกับ BMP280), ADDR ลอย (0x23) (ดูข้อ 2.15) |
 
 ข้อควรระวัง
 - GPIO25/26 บน node (HX711) กับบน gateway (DO ฝน / e-stop) เป็นคนละบอร์ด ไม่ชนกัน
 - ใช้ขา ADC1 เท่านั้นสำหรับ analog (ADC2 ใช้ไม่ได้เมื่อเปิด Wi-Fi)
-- ไฟ servo (ถ้าทำ) ต้องแยกจากบอร์ด ต่อ GND ร่วมกัน (ดูตัวเลือกข้อ 4.11)
+- ไฟ servo: **แยกจากบอร์ด** (ตัดสินใจใหม่ แทนแผนเดิมที่ใช้ขา Vin) ใช้ power bank หรืออแดปเตอร์ 5 V ≥ 2 A จ่ายตรงให้ servo ต่อ GND ร่วมกับบอร์ด ห้ามต่อ + ของแหล่งไฟเข้า Vin/3V3 ของบอร์ด บอร์ดใช้ไฟจาก USB ตามปกติ (ดูข้อ 2.16, 4.11)
 - แผ่นฝนกัดกร่อนถ้าเปียกค้าง ตอนทดสอบใช้น้ำไม่กี่หยดแล้วเช็ดแห้งทุกครั้ง
-- `WIFI_CH` ใน node ต้องตรงกับ channel ที่ gateway พิมพ์ตอนต่อ Wi-Fi (ตอนนี้ hotspot ใช้ channel 1) ถ้าเปลี่ยน hotspot หรือเปิดปิดใหม่ ให้เช็กอีกครั้ง
+- `WIFI_CH` ใน node ต้องตรงกับ channel ที่ gateway พิมพ์ตอนต่อ Wi-Fi (ตอนนี้ hotspot ใช้ channel 1) ถ้าเปลี่ยน hotspot หรือเปิดปิดใหม่ ให้เช็กอีกครั้ง (node รุ่น OTA ในข้อ 2.18 ตามช่องของ hotspot เอง `WIFI_CH` เป็นแค่ช่องสำรอง)
 
 ### 2.3 โครงสร้างโปรเจกต์ PlatformIO
 
@@ -116,12 +119,16 @@ ProjectEmbeded/
 ├─ platformio.ini
 ├─ .gitignore
 ├─ include/
-│  ├─ messages.h
+│  ├─ messages.h           <- มี CmdMsg/ReplyMsg/CMD_KEY เพิ่ม (ข้อ 2.17)
+│  ├─ remote_console.h     <- ดักข้อความ Serial ส่งกลับเว็บ ต้อง include เป็นไฟล์สุดท้าย (ข้อ 2.17)
+│  ├─ discord_notify.h     <- แจ้งเตือน Discord ผ่านคิว + notify_task ต้อง include ก่อน remote_console.h (ข้อ 2.10)
+(โฟลเดอร์ tools/ แยกจาก src)  tools/fetch_fieldtest.py  <- ดึงและสรุปข้อมูล field test จาก NETPIE Feed (ข้อ 2.5.1)
 │  ├─ secrets.h            <- ห้าม commit
 │  └─ secrets.example.h
 ├─ src/
 │  ├─ node/main.cpp
-│  └─ gateway/main.cpp
+│  ├─ gateway/main.cpp
+│  └─ servotest/main.cpp   <- (เดิม) ทดสอบ servo แบบมุม ใช้กับ MG996R 360° ไม่ได้ ใช้คำสั่ง `jog` ใน gateway แทน (ข้อ 2.16)
 ├─ ml/                      <- สคริปต์ Python ดึงข้อมูล Open-Meteo + เทรนโมเดลทำนายฝน (อยู่นอก src/ PlatformIO ไม่ build)
 └─ (โฟลเดอร์เว็บ: แนะนำให้ย้ายไปชื่อ web/ แทน data/ ดูหมายเหตุข้อ 2.7)
 ```
@@ -155,8 +162,17 @@ lib_deps =
     knolleary/PubSubClient
     bblanchon/ArduinoJson@^7
     adafruit/Adafruit BMP280 Library
+    claws/BH1750
 upload_port = COM6
 monitor_port = COM6
+monitor_filters = send_on_enter
+monitor_echo = yes
+monitor_eol = LF
+
+[env:servotest]
+build_src_filter = -<*> +<servotest/>
+upload_port = COM3
+monitor_port = COM3
 monitor_filters = send_on_enter
 monitor_echo = yes
 monitor_eol = LF
@@ -174,6 +190,8 @@ include/secrets.h
 ```
 
 ### 2.4 โค้ดปัจจุบัน
+
+> หมายเหตุ 7 ธ.ค.: โค้ดในข้อนี้เป็นชุดก่อนเพิ่มคอนโซลระยะไกล ชุดปัจจุบันของ `messages.h`, `src/node/main.cpp`, `src/gateway/main.cpp`, `include/remote_console.h`, `include/discord_notify.h` และไฟล์เว็บ (`route.ts`, `CommandConsole.tsx`, `page.tsx`) อยู่ในซิปที่สร้างจากข้อ 2.17 ให้ยึดไฟล์ในโปรเจกต์จริงเป็นหลัก
 
 **include/messages.h** (มีฟิลด์ `cloth`: อัปโหลดทั้ง node และ gateway ใหม่ทุกครั้งที่แก้ไฟล์นี้ ถ้าขนาดไม่ตรง gateway จะทิ้งแพ็กเก็ตเงียบ ๆ และข้อมูลจะหยุดไหล)
 ```cpp
@@ -513,7 +531,7 @@ class RainAi {
 };
 ```
 
-**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกดเก็บลง NVS + NTP + AI ทำนายฝน + MQTT)
+**src/gateway/main.cpp** (เซนเซอร์ฝน + BMP280 + ประวัติความกดเก็บลง NVS + NTP + AI ทำนายฝน + MQTT + BH1750 + servo MG996R 360° (`act_task`, ตัวแปร `rackPos`) + รับคำสั่งจากเว็บ/Serial)
 ถ้าไม่มี `include/rain_model.h` โค้ดนี้คอมไพล์ได้ แต่ปิดส่วน AI (`HAVE_RAIN_MODEL 0`)
 ```cpp
 #include <Arduino.h>
@@ -525,9 +543,11 @@ class RainAi {
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Adafruit_BMP280.h>
+#include <BH1750.h>
 #include <math.h>
 #include "messages.h"
 #include "secrets.h"
+#include "servo_pwm.h"      // PwmServo (LEDC ตรง ไม่ใช้ ESP32Servo)
 
 // ---------- โมเดลทำนายฝน (ถ้าไม่มี include/rain_model.h จะคอมไพล์ได้ แต่ปิดส่วน AI) ----------
 #if defined(__has_include)
@@ -554,6 +574,25 @@ class RainAi {
 #define BMP_DEBUG 0         // 1 = พิมพ์ค่าความกดทุก 10 วินาที
 #define CLEAR_HIST_ON_BOOT 0   // ตั้งเป็น 1 แล้วอัปโหลดครั้งเดียวเพื่อล้างประวัติใน NVS (แล้วเปลี่ยนกลับเป็น 0)
 
+// ---------- BH1750 (I2C ร่วมกับ BMP280: SDA 21 / SCL 22) ----------
+#define LUX_ADDR  0x23      // ADDR ลอย/ต่อ GND = 0x23, ต่อ 3V3 = 0x5C
+#define LUX_DEBUG 1         // 1 = พิมพ์ค่า lux ทุก 2 วินาที ใช้ตอนเทสเซนเซอร์แสง
+
+// ---------- ราวหมุน: servo MG996R แบบ 360° (หมุนต่อเนื่อง) ----------
+#define SERVO_PIN          13       // D13
+#define SERVO_US_MIN       1000     // พัลส์ของ write(0)   (ตรงกับที่ทดสอบ attach(pin, 1000, 2000))
+#define SERVO_US_MAX       2000     // พัลส์ของ write(180)
+#define SERVO_CMD_STOP     90       // หยุด (ถ้า servo ค่อย ๆ ไหลตอนสั่งหยุด ให้ปรับค่านี้)
+#define SERVO_CMD_OPEN     1        // กางออกไปตากแดด (sun)
+#define SERVO_CMD_CLOSE    179      // หุบเข้าที่ร่ม (shade)
+#define SERVO_OPEN_MS      740      // เวลาหมุนกางออก (ทดสอบได้ ~90° ปรับตามกลไก/โหลดจริง)
+#define SERVO_CLOSE_MS     750      // เวลาหมุนหุบ
+#define SERVO_SETTLE_MS    300      // รอหลังสั่งหยุด ก่อนหยุดส่งสัญญาณ
+#define SERVO_JOG_MAX_MS   2000     // คำสั่ง jog หมุนได้นานสุดเท่านี้
+#define MANUAL_HOLD_MS     (10UL * 60UL * 1000UL)   // สั่งมือแล้วลืม: ครบเวลานี้กลับไปโหมดอัตโนมัติ
+#define RACK_USE_AI        1        // 1 = โหมดอัตโนมัติใช้คำแนะนำ AI ด้วย / 0 = ใช้เซนเซอร์ฝนอย่างเดียว
+#define ESTOP_BTN_PIN      -1       // ยังไม่มีปุ่ม = -1 / เมื่อมีปุ่มตั้งเป็น 26 (ต่อปุ่มระหว่างขากับ GND)
+
 // ---------- AI ทำนายฝน ----------
 #define AI_DEBUG        1                          // 1 = พิมพ์ผลทำนายทุกครั้ง
 #define AI_PERIOD_MS    60000UL                    // ทำนายทุก 1 นาที
@@ -569,6 +608,10 @@ Adafruit_BMP280 bmp;        // ใช้ Wire
 bool  bmpOk = false;
 float pressureHpa = NAN;
 float bmpTempC = NAN;
+
+BH1750 lightMeter;
+bool  luxOk = false;
+float luxVal = NAN;
 
 // ---------- ประวัติความกด (เก็บลง NVS) ----------
 struct HistSample { uint32_t t; float p; };       // t = เวลา epoch (วินาที UTC), p = hPa
@@ -610,6 +653,260 @@ uint32_t nodeMs = 0;
 bool     fakeOn = false;
 float    fakeDp1 = NAN, fakeDp3 = NAN, fakeRh = NAN;
 uint32_t fakeUntil = 0;
+
+// ---------- ราวหมุน (servo MG996R แบบ 360° หมุนต่อเนื่อง) ----------
+// servo แบบนี้ write() คือทิศทาง/ความเร็ว ไม่ใช่มุม และไม่มี feedback ตำแหน่งราวจึงจำด้วยตัวแปร rackPos
+//   กางออก (sun)       = write(SERVO_CMD_OPEN)  นาน SERVO_OPEN_MS แล้วหยุด
+//   หุบเข้าร่ม (shade) = write(SERVO_CMD_CLOSE) นาน SERVO_CLOSE_MS แล้วหยุด
+// ลำดับความสำคัญ: e-stop > สั่งมือ (หมดอายุ 10 นาที) > อัตโนมัติ (ฝนเปียกหรือ AI แนะนำ -> shade มิฉะนั้น sun)
+// ถ้าอยู่ตำแหน่งที่ต้องการแล้วจะไม่หมุนซ้ำ servo ถูกขับใน act_task แยก จึงไม่ค้างตอน loop() รอ Wi-Fi/MQTT
+enum RackPos : uint8_t { POS_SUN = 0, POS_SHADE = 1, POS_UNKNOWN = 2 };
+
+volatile uint8_t  rackPos         = POS_SUN;   // ตำแหน่งราวตอนนี้: กางออก/อยู่ร่ม (act_task เป็นคนเปลี่ยน)
+volatile uint8_t  rackWant        = POS_SUN;   // ตำแหน่งที่ต้องการ (rackDecide/rackCommand ตั้ง)
+volatile bool     rackMoving      = false;
+volatile bool     rackEstop       = false;     // latch จนกว่าจะสั่ง release
+volatile bool     rackForce       = false;     // true = สั่งมือ: หมุนแม้ตำแหน่งยังไม่แน่นอน
+volatile bool     rackManual      = false;
+volatile uint8_t  rackManualWant  = POS_SUN;
+volatile uint32_t rackManualUntil = 0;
+volatile uint8_t  rackJog         = 0;         // 1 = หมุนทิศกาง, 2 = ทิศหุบ (ไว้ปรับเวลา ไม่เปลี่ยนตัวแปรตำแหน่ง)
+volatile uint32_t rackJogMs       = 0;
+
+const char *posName(uint8_t p) {
+  return p == POS_SUN ? "sun" : (p == POS_SHADE ? "shade" : "unknown");
+}
+
+// ค่าที่ส่งขึ้น cloud (rack_pos): sun / shade / moving / estop / unknown
+const char *rackPosStr() {
+  if (rackEstop)   return "estop";
+  if (rackMoving)  return "moving";
+  return posName(rackPos);
+}
+
+// จำตำแหน่งไว้ใน NVS เพื่อให้รีบูตแล้วยังรู้ว่าราวอยู่ที่ไหน
+// ก่อนเริ่มหมุนจะเขียน unknown ไว้ก่อน ถ้าไฟดับ/รีเซ็ตกลางทาง รีบูตแล้วจะรู้ว่าตำแหน่งไม่แน่นอน
+void rackSavePos(uint8_t v) {
+  Preferences p;
+  p.begin("rack", false);
+  p.putUChar("pos", v);
+  p.end();
+}
+
+// หมุนด้วยเวลา: 0 = หมุนครบ, 1 = ถูก e-stop ขัดจังหวะ, -1 = เริ่มส่งสัญญาณไม่ได้
+static int rackDrive(PwmServo &sv, int cmd, uint32_t ms) {
+  if (!sv.attach(SERVO_PIN, SERVO_US_MIN, SERVO_US_MAX)) return -1;
+  sv.write(cmd);
+  uint32_t t0 = millis();
+  int result = 0;
+  while (millis() - t0 < ms) {
+    if (rackEstop) { result = 1; break; }
+    vTaskDelay(pdMS_TO_TICKS(5));
+  }
+  sv.write(SERVO_CMD_STOP);
+  vTaskDelay(pdMS_TO_TICKS(SERVO_SETTLE_MS));
+  sv.detach();                           // หยุดส่งสัญญาณ ไม่ให้ servo กินกระแสค้างหรือค่อย ๆ ไหล
+  return result;
+}
+
+void actTask(void *) {
+  PwmServo sv;
+  for (;;) {
+    // 1) e-stop: ไม่หมุนอะไรทั้งนั้น
+    if (rackEstop) {
+      rackJog = 0;
+      vTaskDelay(pdMS_TO_TICKS(20));
+      continue;
+    }
+
+    // 2) jog: หมุนตามเวลาที่สั่งเพื่อปรับเทียบ ไม่เปลี่ยนตัวแปรตำแหน่ง
+    uint8_t jog = rackJog;
+    if (jog) {
+      uint32_t ms = rackJogMs;
+      rackJog = 0;
+      Serial.printf("RACK: jog %s %lu ms\n", jog == 1 ? "sun" : "shade", (unsigned long)ms);
+      rackMoving = true;
+      rackDrive(sv, jog == 1 ? SERVO_CMD_OPEN : SERVO_CMD_CLOSE, ms);
+      rackMoving = false;
+      Serial.println("RACK: jog เสร็จ (ตัวแปรตำแหน่งไม่เปลี่ยน ถ้าตำแหน่งจริงต่างไป สั่ง sync sun|shade)");
+      continue;
+    }
+
+    // 3) หมุนไปตำแหน่งที่ต้องการ (เฉพาะตอนตำแหน่งปัจจุบันรู้แน่ หรือถูกสั่งมือ)
+    uint8_t want = rackWant, cur = rackPos;
+    if (want != cur && (cur != POS_UNKNOWN || rackForce)) {
+      bool toSun = (want == POS_SUN);
+      uint32_t ms = toSun ? SERVO_OPEN_MS : SERVO_CLOSE_MS;
+      Serial.printf("RACK: %s -> %s (หมุน %lu ms)\n", posName(cur), posName(want), (unsigned long)ms);
+      rackSavePos(POS_UNKNOWN);
+      rackMoving = true;
+      int r = rackDrive(sv, toSun ? SERVO_CMD_OPEN : SERVO_CMD_CLOSE, ms);
+      rackMoving = false;
+      rackForce = false;
+      if (r == 0) {
+        rackPos = want;
+        rackSavePos(want);
+        Serial.printf("RACK: ถึงแล้ว pos=%s\n", posName(want));
+      } else if (r == 1) {
+        rackPos = POS_UNKNOWN;
+        Serial.println("RACK: ถูก e-stop ขัดจังหวะ ตำแหน่งไม่แน่นอน (หลัง release ให้ sync sun|shade หรือสั่ง sun/shade เพื่อหมุนเต็มเวลา)");
+      } else {
+        rackSavePos(cur);
+        Serial.println("RACK: เริ่มส่งสัญญาณ servo ไม่ได้ จะลองใหม่ใน 2 วินาที");
+        vTaskDelay(pdMS_TO_TICKS(2000));
+      }
+      continue;
+    }
+    vTaskDelay(pdMS_TO_TICKS(20));
+  }
+}
+
+// ตัดสินว่าราวควรอยู่ที่ไหน (เรียกใน loop() ทุก 500 ms หลังอ่านเซนเซอร์ฝน)
+void rackDecide() {
+  uint32_t now = millis();
+  if (rackManual && (int32_t)(now - rackManualUntil) >= 0) {
+    rackManual = false;
+    Serial.println("RACK: โหมดมือหมดเวลา กลับไปโหมดอัตโนมัติ");
+  }
+  if (rackManual) {
+    rackWant = rackManualWant;
+    return;
+  }
+  bool wantShade = rainState;                 // เซนเซอร์ฝนเปียก: เข้าที่ร่มทันที ไม่ผ่านโมเดล AI
+#if RACK_USE_AI
+  wantShade = wantShade || aiAdvice;          // หรือ AI แนะนำ (ออกไปตากต้องรอ hysteresis 10 นาทีของ AI)
+#endif
+  uint8_t want = wantShade ? POS_SHADE : POS_SUN;
+  static uint8_t lastWant = 255;
+  if (want != lastWant) {
+    lastWant = want;
+    if (want != rackPos)
+      Serial.printf("RACK: อัตโนมัติ ต้องการ %s (rain=%d ai=%d)\n", posName(want), (int)rainState, (int)aiAdvice);
+  }
+  rackWant = want;
+}
+
+void rackPrintStatus() {
+  Serial.printf("RACK: pos=%s want=%s mode=%s moving=%d estop=%d | กาง %d/%lums หุบ %d/%lums\n",
+                posName(rackPos), posName(rackWant),
+                rackEstop ? "estop" : (rackManual ? "manual" : "auto"),
+                (int)rackMoving, (int)rackEstop,
+                SERVO_CMD_OPEN, (unsigned long)SERVO_OPEN_MS, SERVO_CMD_CLOSE, (unsigned long)SERVO_CLOSE_MS);
+}
+
+// คำสั่ง (Serial หรือ NETPIE @msg):
+//   sun | open        กางออกไปตาก (โหมดมือ 10 นาที แล้วกลับอัตโนมัติ)
+//   shade | close     หุบเข้าที่ร่ม (โหมดมือ 10 นาที)
+//   auto              กลับโหมดอัตโนมัติทันที
+//   estop | stop      หยุดทันที (latch)       release   ปล่อย e-stop
+//   sync sun|shade    ตั้งตัวแปรตำแหน่งให้ตรงของจริง โดยไม่หมุน
+//   jog sun|shade <ms> หมุนตามเวลา (50-SERVO_JOG_MAX_MS) ไว้ปรับเวลา ไม่เปลี่ยนตัวแปรตำแหน่ง
+//   rack | status     ดูสถานะ
+// คืน true ถ้าเป็นคำสั่งของราว
+bool rackCommand(String c) {
+  c.replace("\"", "");
+  c.trim();
+  c.toLowerCase();
+  String a = c, b = "", d = "";
+  int i = c.indexOf(' ');
+  if (i >= 0) { a = c.substring(0, i); b = c.substring(i + 1); b.trim(); }
+  int j = b.indexOf(' ');
+  if (j >= 0) { d = b.substring(j + 1); d.trim(); b = b.substring(0, j); }
+
+  if (a == "sun" || a == "open" || a == "shade" || a == "close") {
+    uint8_t want = (a == "shade" || a == "close") ? POS_SHADE : POS_SUN;
+    if (rackEstop) {
+      Serial.println("CMD: ปฏิเสธ (e-stop อยู่) สั่ง release ก่อน");
+      return true;
+    }
+    if (rackPos == want)
+      Serial.printf("CMD: %s (อยู่ตำแหน่งนี้แล้ว ไม่หมุนซ้ำ ถ้าของจริงไม่ตรงให้ sync หรือ jog) โหมดมือ %lu นาที\n",
+                    posName(want), (unsigned long)(MANUAL_HOLD_MS / 60000UL));
+    else if (rackPos == POS_UNKNOWN)
+      Serial.printf("CMD: %s (ตำแหน่งไม่แน่นอน จะหมุนเต็มเวลา) โหมดมือ %lu นาที\n",
+                    posName(want), (unsigned long)(MANUAL_HOLD_MS / 60000UL));
+    else
+      Serial.printf("CMD: %s (โหมดมือ %lu นาที)\n", posName(want), (unsigned long)(MANUAL_HOLD_MS / 60000UL));
+    rackManualWant = want;
+    rackManualUntil = millis() + MANUAL_HOLD_MS;
+    rackWant = want;
+    rackForce = true;
+    rackManual = true;
+    return true;
+  }
+  if (a == "auto") {
+    rackManual = false;
+    Serial.println("CMD: auto");
+    return true;
+  }
+  if (a == "estop" || a == "stop") {
+    rackEstop = true;
+    Serial.println("CMD: estop (สั่ง release เพื่อปล่อย)");
+    return true;
+  }
+  if (a == "release") {
+    rackEstop = false;
+    Serial.println("CMD: release");
+    return true;
+  }
+  if (a == "sync") {
+    if (rackMoving) { Serial.println("CMD: sync ปฏิเสธ (กำลังหมุน)"); return true; }
+    if (b != "sun" && b != "shade") { Serial.println("usage: sync sun | sync shade"); return true; }
+    uint8_t p = (b == "shade") ? POS_SHADE : POS_SUN;
+    rackPos = p;
+    rackWant = p;
+    rackManual = false;
+    rackSavePos(p);
+    Serial.printf("CMD: sync pos=%s (ไม่ได้หมุน)\n", posName(p));
+    return true;
+  }
+  if (a == "jog") {
+    long ms = d.toInt();
+    if (rackEstop || rackMoving || rackJog) { Serial.println("CMD: jog ปฏิเสธ (e-stop/กำลังหมุน)"); return true; }
+    if ((b != "sun" && b != "shade") || ms < 50) { Serial.println("usage: jog sun <ms> | jog shade <ms>  เช่น jog sun 300"); return true; }
+    if (ms > (long)SERVO_JOG_MAX_MS) ms = SERVO_JOG_MAX_MS;
+    rackJogMs = (uint32_t)ms;
+    rackJog = (b == "sun") ? 1 : 2;
+    return true;
+  }
+  if (a == "rack" || a == "status") {
+    rackPrintStatus();
+    return true;
+  }
+  return false;
+}
+
+void IRAM_ATTR onEstopIsr() { rackEstop = true; }
+
+void rackBegin() {
+  Preferences p;
+  p.begin("rack", false);
+  bool had = p.isKey("pos");
+  uint8_t v = p.getUChar("pos", POS_SUN);
+  p.end();
+  if (v > POS_UNKNOWN) v = POS_SUN;
+  rackPos = v;
+  rackWant = (v == POS_UNKNOWN) ? (uint8_t)POS_SUN : v;
+  if (!had)
+    Serial.println("RACK: ครั้งแรก สมมติว่าราวอยู่ตำแหน่งกางออก (sun) ถ้าจริง ๆ อยู่ที่ร่ม สั่ง sync shade");
+  else if (v == POS_UNKNOWN)
+    Serial.println("RACK: ตำแหน่งไม่แน่นอน (รีบูต/e-stop กลางทางครั้งก่อน) โหมดอัตโนมัติจะไม่หมุนจนกว่าจะสั่ง sync sun|shade หรือ sun/shade");
+  else
+    Serial.printf("RACK: เริ่มที่ %s\n", posName(v));
+#if ESTOP_BTN_PIN >= 0
+  pinMode(ESTOP_BTN_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(ESTOP_BTN_PIN), onEstopIsr, FALLING);
+#endif
+  xTaskCreate(actTask, "act_task", 6144, nullptr, 2, nullptr);
+}
+
+// ข้อความจาก NETPIE (@msg/#): ใช้เฉพาะ payload ไม่สนชื่อ topic
+void onMqttMsg(char *topic, uint8_t *payload, unsigned int len) {
+  String s;
+  for (unsigned int i = 0; i < len && i < 32; i++) s += (char)payload[i];
+  Serial.printf("MQTT msg [%s] %s\n", topic, s.c_str());
+  if (!rackCommand(s)) Serial.printf("CMD: ไม่รู้จัก '%s' (ใช้ sun|shade|auto|estop|release)\n", s.c_str());
+}
 
 void onRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
   if (len == sizeof(Msg)) {
@@ -748,7 +1045,6 @@ void histDump() {
 
 // ---------- BMP280 ----------
 bool initBmp() {
-  Wire.begin(I2C_SDA, I2C_SCL);
   const uint8_t addrs[] = {0x76, 0x77};              // SDO ต่อ GND = 0x76, ต่อ 3V3 = 0x77
   const uint8_t ids[]   = {0x58, 0x60, 0x56, 0x57};  // BMP280 (0x58/0x56/0x57) หรือ BME280 (0x60)
   for (uint8_t a : addrs) {
@@ -789,6 +1085,53 @@ void updateBmp() {
     histSave();
     Serial.printf("HIST + p=%.2f n=%d (บันทึกลง NVS แล้ว)\n", p, histCount);
   }
+}
+
+// ---------- BH1750 ----------
+bool initLux() {
+  if (lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, LUX_ADDR, &Wire)) {
+    Serial.printf("BH1750 OK addr=0x%02X\n", LUX_ADDR);
+    return true;
+  }
+  Serial.println("BH1750 not found (เช็ก SDA=21 SCL=22 VCC=3V3 GND และ ADDR ลอย)");
+  return false;
+}
+
+// เรียกทุก ~2 วินาที
+void updateLux() {
+  static int fails = 0;
+  float l = lightMeter.readLightLevel();
+  if (l < 0 || l > 120000) {           // อ่านพลาด (ไลบรารีคืนค่าติดลบ)
+    if (++fails >= 5) {
+      luxOk = false;
+      luxVal = NAN;
+      fails = 0;
+      Serial.println("BH1750: อ่านพลาดต่อเนื่อง จะลองเริ่มใหม่ทุก 30 วินาที");
+    }
+    return;
+  }
+  fails = 0;
+  luxVal = l;
+}
+
+// คำสั่ง Serial เพิ่มเติม: scan | lux | คำสั่งราว (sun shade auto estop release sync jog rack)
+bool handleExtraSerial(const String &cmd) {
+  if (rackCommand(cmd)) return true;
+  if (cmd == "scan") {
+    Serial.println("--- I2C scan (ควรเห็น 0x23 และ 0x76) ---");
+    int found = 0;
+    for (uint8_t a = 1; a < 127; a++) {
+      Wire.beginTransmission(a);
+      if (Wire.endTransmission() == 0) { Serial.printf("พบ 0x%02X\n", a); found++; }
+    }
+    Serial.printf("--- จบ พบ %d อุปกรณ์ ---\n", found);
+    return true;
+  }
+  if (cmd == "lux") {
+    Serial.printf("lux=%.1f ok=%d\n", luxVal, (int)luxOk);
+    return true;
+  }
+  return false;
 }
 
 // ---------- AI ทำนายฝน ----------
@@ -855,6 +1198,7 @@ void handleSerial() {
   String cmd = Serial.readStringUntil('\n');
   cmd.trim();
   if (cmd.length() == 0) return;
+  if (handleExtraSerial(cmd)) return;
 #if HAVE_RAIN_MODEL
   String w[5];
   int n = splitWords(cmd, w, 5);
@@ -905,6 +1249,7 @@ void connectMqtt() {
   if (WiFi.status() != WL_CONNECTED || mqtt.connected()) return;
   if (mqtt.connect(NP_CLIENT, NP_TOKEN, NP_SECRET)) {
     Serial.println("MQTT connected");
+    mqtt.subscribe("@msg/#");        // คำสั่งจากเว็บ/dashboard (sun, shade, auto, estop, release)
   } else {
     Serial.printf("MQTT failed rc=%d\n", mqtt.state());
     delay(2000);
@@ -920,7 +1265,10 @@ void setup() {
   histClearStorage();
 #endif
   histLoad();
+  Wire.begin(I2C_SDA, I2C_SCL);   // I2C ใช้ร่วม BMP280 + BH1750
   bmpOk = initBmp();
+  luxOk = initLux();
+  rackBegin();
 
 #if HAVE_RAIN_MODEL
   rainAi.begin(RAIN_P_ON, RAIN_P_OFF, AI_OFF_HOLD_MS);
@@ -934,7 +1282,8 @@ void setup() {
   connectWifi();
 
   mqtt.setServer("broker.netpie.io", 1883);
-  mqtt.setBufferSize(768);
+  mqtt.setBufferSize(1024);
+  mqtt.setCallback(onMqttMsg);
 
   q = xQueueCreate(10, sizeof(Msg));
   if (esp_now_init() != ESP_OK) Serial.println("ESP-NOW init failed");
@@ -965,6 +1314,7 @@ void loop() {
   if (now - lastRain >= 500) {          // เซนเซอร์ฝนทุก 500 ms
     lastRain = now;
     updateRain();
+    rackDecide();
 #if RAIN_DEBUG
     if (now - lastRainDbg >= 1000) {
       lastRainDbg = now;
@@ -986,6 +1336,20 @@ void loop() {
   } else if (now - lastBmpTry >= 30000) {   // ลองหา BMP280 ใหม่ทุก 30 วินาที
     lastBmpTry = now;
     bmpOk = initBmp();
+  }
+
+  if (luxOk) {                           // BH1750 ทุก 2 วินาที
+    static uint32_t lastLux = 0;
+    if (now - lastLux >= 2000) {
+      lastLux = now;
+      updateLux();
+#if LUX_DEBUG
+      Serial.printf("BH1750 lux=%.1f\n", luxVal);
+#endif
+    }
+  } else {                               // ไม่เจอ -> ลองใหม่ทุก 30 วินาที
+    static uint32_t lastLuxTry = 0;
+    if (now - lastLuxTry >= 30000) { lastLuxTry = now; luxOk = initLux(); }
   }
 
   if (now - lastAi >= AI_PERIOD_MS) {   // ทำนายฝนทุก 1 นาที
@@ -1041,8 +1405,11 @@ void loop() {
     }
 #endif
     d["shade_advice"] = rainState || aiAdvice;    // คำแนะนำให้ราวอยู่ที่ร่ม (ฝนจริง หรือ AI)
+    if (luxOk && !isnan(luxVal)) d["lux"] = roundf(luxVal * 10.0f) / 10.0f;
+    d["rack_pos"]  = rackPosStr();                // sun / shade / moving / estop / unknown
+    d["rack_mode"] = rackEstop ? "estop" : (rackManual ? "manual" : "auto");
 
-    char buf[512];
+    char buf[768];
     serializeJson(doc, buf);
     Serial.println(buf);
     if (mqtt.connected()) mqtt.publish("@shadow/data/update", buf);
@@ -1059,6 +1426,13 @@ void loop() {
 - อัปโหลดโค้ดปกติ (`-t upload`) ไม่แตะ NVS อย่าใช้ `erase` และอย่าเปิด `CLEAR_HIST_ON_BOOT` ถ้าไม่ต้องการล้างประวัติ
 - `lost` เป็นตัวนับใน RAM เริ่มใหม่เมื่อ gateway รีบูต คิด packet delivery rate ต่อรอบที่ไม่รีบูต
 - ถ้า DHT22 อ่านพลาด ไม่ส่งฟิลด์นั้น (ไม่ส่ง `null`) เพราะ schema ที่ประกาศ `type: number` อาจปฏิเสธ `null`
+- **servo 360° (ข้อ 2.16):** ขับใน `act_task` แยก (priority 2) ไม่ค้างตอน `loop()` รอ Wi-Fi/MQTT servo แบบนี้คุมทิศทาง/เวลา ไม่ใช่มุม จึงมีตัวแปร `rackPos` (`sun`/`shade`/`unknown`) จำตำแหน่ง ไม่สั่งซ้ำถ้าอยู่ตำแหน่งนั้นแล้ว กาง = `write(1)` นาน 740 ms หุบ = `write(179)` นาน 750 ms หยุด = `write(90)` แล้ว `detach()`
+- ลำดับตัดสิน: e-stop > สั่งมือ (หมดอายุ 10 นาที) > อัตโนมัติ (`rainState || aiAdvice` -> `shade` มิฉะนั้น `sun`) `rackDecide()` เรียกทุก 500 ms หลังอ่านเซนเซอร์ฝน ตั้ง `RACK_USE_AI 0` ถ้าอยากใช้เซนเซอร์ฝนอย่างเดียว
+- **ใหม่:** BH1750 ใช้ I2C ร่วมกับ BMP280 (`Wire.begin` เรียกครั้งเดียวใน `setup()`) ส่งฟิลด์ `lux` ถ้าอ่านพลาดต่อเนื่อง 5 ครั้งจะหยุดส่งและลองเริ่มใหม่ทุก 30 วินาที มี `LUX_DEBUG` (1 = พิมพ์ lux ทุก 2 วินาที) ไว้ทดสอบ ตั้งเป็น 0 เมื่อไม่ใช้
+- gateway subscribe `@msg/#` อ่านเฉพาะ payload เป็นคำสั่งเดียวกับ Serial (`sun` `shade` `auto` `estop` `release`) ส่ง `rack_pos` (`sun`/`shade`/`moving`/`estop`/`unknown`) และ `rack_mode` ขึ้น Shadow บัฟเฟอร์ JSON 768 และ MQTT 1024
+- คำสั่ง Serial: `scan` (สแกน I2C ควรเห็น 0x23 กับ 0x76), `lux`, และคำสั่งราว `sun`/`open`, `shade`/`close`, `auto`, `estop`/`stop`, `release`, `sync sun|shade` (ตั้งตัวแปรตำแหน่งให้ตรงของจริงโดยไม่หมุน), `jog sun|shade <ms>` (หมุนตามเวลาเพื่อปรับเทียบ ไม่เปลี่ยนตัวแปรตำแหน่ง), `rack`/`status`
+- ตำแหน่งราวเก็บใน NVS (namespace `rack` คีย์ `pos`) ก่อนเริ่มหมุนจะเขียน `unknown` ไว้ก่อน ถ้ารีบูต/ไฟดับ/e-stop กลางทาง ตัวแปรเป็น `unknown` โหมดอัตโนมัติจะไม่หมุนจนกว่าจะสั่ง `sync` หรือ `sun`/`shade` (หมุนเต็มเวลา) การบูตครั้งแรกสมมติว่าอยู่ `sun`
+- ตรวจ syntax และจำลองลอจิก `act_task`/`rackDecide`/`rackCommand` บนคอมด้วย stub (ใช้ `servo_pwm.h` จริง): ฝนมา -> หุบ, ฝนค้าง -> ไม่หมุนซ้ำ, ฝนหยุด -> กาง, สั่งมือซ้ำตำแหน่งเดิมไม่หมุน, e-stop กลางทาง -> `unknown`, `sync`, `jog` พัลส์ที่ได้ ~1005 / 1500 / 1994 µs **ยังไม่ได้ build ด้วย PlatformIO จริงและยังไม่ได้รันบนบอร์ด**
 
 **ขั้นตอนอัปโหลด**
 1. ก๊อป `ml/out/rain_model.h` ไปไว้ที่ `include/` พร้อม `include/rain_ai.h` (ถ้าไม่มี `rain_model.h` ส่วน AI จะถูกปิด)
@@ -1066,6 +1440,7 @@ void loop() {
 3. ใส่ N ใน `WIFI_CH` ของ node
 4. อัปโหลด node: `pio run -e node -t upload` ดู `send=ok` ทุก 5 วินาที และฝั่ง gateway เห็น JSON
 5. ถ้าแก้ `messages.h` ต้องอัปโหลดทั้งสองบอร์ดใหม่
+6. เพิ่ม `claws/BH1750` ใน env gateway และวาง `include/servo_pwm.h` (ไม่ใช้ ESP32Servo ดูข้อ 2.16) ก่อน build แล้วต่อไฟ servo แยกตามข้อ 2.16 ก่อนอัปโหลด gateway ตัวใหม่ node ไม่ต้องอัปโหลดใหม่ เพราะ `messages.h` ไม่เปลี่ยน
 
 **Calibrate เซนเซอร์ฝน:** เปิด Serial Monitor ของ gateway ดูค่า `rain_raw` ตอนแห้ง (มัก ~4095) และตอนหยดน้ำ 2–3 หยด (ค่าลดลง) แล้วตั้ง `RAIN_ON_BELOW` ให้อยู่ระหว่างสองค่า และ `RAIN_OFF_ABOVE` สูงกว่าอีกราว 400–500 ถ้าพฤติกรรมกลับกัน ให้กลับเงื่อนไข
 
@@ -1095,7 +1470,8 @@ void loop() {
     "pressure_hpa": { "type": "number", "operation": { "store": { "ttl": "30d" } } },
     "dp1h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
     "dp3h_hpa":     { "type": "number", "operation": { "store": { "ttl": "30d" } } },
-    "p_rain":       { "type": "number", "operation": { "store": { "ttl": "30d" } } }
+    "p_rain":       { "type": "number", "operation": { "store": { "ttl": "30d" } } },
+    "lux":          { "type": "number", "operation": { "store": { "ttl": "7d" } } }
   }
 }
 ```
@@ -1115,6 +1491,31 @@ $body  = @{
 } | ConvertTo-Json -Depth 6
 Invoke-RestMethod -Method Post -Uri "https://ds.netpie.io/feed/api/v1/datapoints/query" -Headers @{Authorization="Device ${id}:${token}"} -ContentType "application/json" -Body $body | ConvertTo-Json -Depth 10
 ```
+
+#### 2.5.1 สคริปต์ดึงและสรุปข้อมูล field test (`tools/fetch_fieldtest.py`)
+
+**สถานะ:** เขียนแล้ว ทดสอบกับเซิร์ฟเวอร์จำลองที่ตอบรูปแบบ KairosDB เหมือน NETPIE Feed แล้ว (ครอบคลุม: ช่องว่างของข้อมูล, `lost` รีเซ็ตตอน gateway รีบูต, ตัดช่วง `fake`, token ผิด → ข้อความ error, อ่านซ้ำจาก CSV) **ยังไม่เคยรันกับ NETPIE จริง** รูปแบบคำขอ (`POST https://ds.netpie.io/feed/api/v1/datapoints/query`, `Authorization: Device <id>:<token>`, `start_absolute`/`end_absolute` เป็นมิลลิวินาที, `group_by` ตามแท็ก `attr`) อิงโค้ดไลบรารี `node-red-contrib-netpie` ที่เปิดเผยและตัวอย่างในข้อ 2.5 ไม่ใช่เอกสารทางการของ NETPIE จึงต้องลองจริงก่อน
+
+```powershell
+# จากโฟลเดอร์ ProjectEmbeded (อ่าน NETPIE_CLIENT_ID/NETPIE_TOKEN จาก data\drywiseversion2\.env.local หรือตัวแปรสภาพแวดล้อม)
+python tools\fetch_fieldtest.py `
+  --start "2026-12-07 01:00" --hours 24 `
+  --event "2026-12-07 09:23=gateway รีบูต (อัปโหลดโค้ด Discord)" `
+  --exclude "2026-12-07 09:31,2026-12-07 09:48" --plots
+# ลองก่อนด้วยช่วงสั้น: --hours 1   |   วิเคราะห์ซ้ำโดยไม่ต่อเน็ต: --load-raw out\fieldtest\raw_long.csv
+```
+ผลลัพธ์อยู่ใน `out\fieldtest\`: `raw_long.csv`, `wide.csv`, `summary.json`, `report.md`, `overview.png` (ต้องมี matplotlib)
+
+| Metric ในรายงาน | คำนวณอย่างไร | ข้อจำกัด |
+|---|---|---|
+| Availability (uptime) ของข้อมูล | 1 − เวลาที่ไม่มีข้อมูลต่อเนื่องเกิน 30 วินาที ÷ ช่วงทดสอบ ใช้จุดข้อมูลของ `lost`/`rain_raw` (ส่งทุกแพ็กเก็ต) | วัดสิ่งที่ขึ้น NETPIE เท่านั้น แยกไม่ได้ว่า gateway ดับหรือ Wi-Fi/MQTT หลุด |
+| PDR node → gateway | จุดที่ขึ้น Feed ÷ (จุดที่ขึ้น Feed + ผลรวมส่วนเพิ่มของ `lost`) รีเซ็ตของ `lost` ตอน gateway รีบูตถูกจัดการแล้ว | **`seq` ไม่ได้ถูกเก็บใน Feed** จึงนับจาก `seq` ตรง ๆ ไม่ได้ ต้องพึ่งตัวนับ `lost` ของ gateway แพ็กเก็ตที่หายตอน gateway ดับ/MQTT หลุดไม่ถูกนับ |
+| อัตราจุดข้อมูลที่ขึ้น Feed | จุดจริง ÷ (ช่วงทดสอบ ÷ 5 วินาที) | รวมความสูญเสียทุกขั้นและเวลาที่ gateway ดับ |
+| DHT22 อ่านพลาด | แพ็กเก็ตที่ไม่มี `t_c`/`rh` (gateway ไม่ส่งฟิลด์ที่เป็น NaN) | ต้องมี timestamp ตรงกับแพ็กเก็ตหลัก |
+| AI พร้อมทำนาย + สถิติ `p_rain` | จุดที่มี `p_rain` (ส่งเมื่อ `ai_ready`) ตัดช่วง `--exclude` ออก | `ai_test` ไม่ถูกเก็บใน Feed จึงต้องระบุช่วง `fake` เองด้วย `--exclude` |
+| เซนเซอร์ฝน | ช่วงที่ `rain_raw` < 2500 จนกว่า > 3000 | – |
+
+**ข้อควรระวัง:** ตัวเลขทั้งหมดต้องสุ่มเทียบกับกราฟใน NETPIE Dashboard ก่อนใส่รายงาน ถ้า Feed เก็บไม่ครบทุกแพ็กเก็ต (โควตา/สุ่ม) ตัวเลข Availability จะต่ำกว่าความจริง ข้อมูลใน Feed หมดอายุตาม `ttl` (7 วันสำหรับฟิลด์ทั่วไป) ให้ดึงเก็บทันที ช่วงที่ขัดจังหวะเอง (อัปโหลดโค้ด/รีบูต) ต้องแยกจากความล้มเหลวของระบบในรายงาน
 
 ### 2.6 เว็บ Next.js (โฟลเดอร์ drywiseversion2)
 
@@ -1136,7 +1537,7 @@ import type { ApiResponse, Reading } from "@/lib/types";
 export const dynamic = "force-dynamic";
 
 const NETPIE_SHADOW_URL = "https://api.netpie.io/v2/device/shadow/data";
-const NUMERIC_FIELDS = ["w_g", "t_c", "rh", "light_raw"] as const;
+const NUMERIC_FIELDS = ["w_g", "t_c", "rh", "lux"] as const;
 
 function fail(message: string, status: number) {
   return NextResponse.json({ error: message }, { status });
@@ -1193,9 +1594,8 @@ export async function GET() {
 }
 ```
 
-**lib/types.ts:** ใช้ของเดิมได้ แต่แก้ให้ `light_raw` เป็น optional และเพิ่มฟิลด์
+**lib/types.ts:** ใช้ของเดิมได้ แต่ **ลบ `light_raw`** (เลิกใช้ KY-018 ค่าแสงมาเป็น `lux` จาก BH1750) และเพิ่มฟิลด์
 ```ts
-  light_raw?: number; // KY-018 (ยังไม่ต่อ)
   rain_raw?: number;  // เซนเซอร์ฝน ค่าดิบ 0-4095 (ยิ่งต่ำยิ่งเปียก)
   lost?: number;
   sim?: number;       // 1 = ข้อมูลจำลอง (ไม่ใช้แล้ว)
@@ -1210,12 +1610,17 @@ export async function GET() {
   ai_test?: boolean;      // true = ค่าจำลอง (คำสั่ง fake)
   ai_us?: number;         // เวลาทำนาย (µs)
   shade_advice?: boolean; // ฝนจริงหรือ AI แนะนำให้อยู่ที่ร่ม
+  lux?: number;           // BH1750 (gateway)
+  rack_pos?: "sun" | "shade" | "moving" | "estop" | "unknown"; // ตำแหน่งราว (unknown = หยุดกลางทางจาก e-stop/รีบูต ต้องสั่ง sync)
+  rack_mode?: "auto" | "manual" | "estop";
 ```
+
+**ปุ่มสั่งราวบนเว็บ (ข้อ 2.16):** เพิ่ม `app/api/cmd/route.ts` (ส่งคำสั่งไป gateway ผ่าน NETPIE) และ `components/RackControls.tsx` (ปุ่ม ออกไปตาก / เข้าที่ร่ม / อัตโนมัติ / E-STOP / ปล่อย) แล้วเรียก `<RackControls rackPos={r?.rack_pos} rackMode={r?.rack_mode} />` ใน `page.tsx` พร้อมการ์ดแสดง `lux`
 
 **แก้ app/page.tsx เล็กน้อย**
 - `const STALE_MS = 15000;` (node ส่งทุก 5 วินาที)
 - `series` กรองค่าที่ไม่ใช่ตัวเลขออกก่อนส่งให้ Sparkline
-- การ์ดความสว่างขึ้น "ไม่มี KY-018" เมื่อไม่มี `light_raw`
+- การ์ดความสว่างแสดงค่า `lux` (หน่วย lux ป้าย BH1750) ขึ้น "ไม่มี BH1750" เมื่อไม่มี `lux` (ลบฟังก์ชัน `lightLabel` ที่แปลง raw เป็น % แล้ว)
 - เพิ่ม Tile "เซนเซอร์ฝน" (แสดง `rain` และ `rain_raw`)
 - ป้าย "ข้อมูลจำลอง" ขึ้นเมื่อ `source === "mock"` หรือ `r?.sim === 1`
 - ปรับ `POLL_MS` เป็น 5000 ได้ (ไม่ได้ข้อมูลใหม่เร็วกว่ารอบที่ node ส่ง)
@@ -1269,7 +1674,7 @@ npm run dev      # เปิด http://localhost:3000
 | `Device disabled` ตอนเรียก REST | ใช้ข้อความตัวอย่าง `CLIENTID:TOKEN` ต้องใส่ค่าจริงของ gateway |
 | ค่าแสง/ป้ายจำลองยังค้างหลังเลิกส่ง | Shadow เก็บฟิลด์เดิม ล้างด้วยคำสั่งข้างล่าง |
 | gateway พิมพ์ MAC เป็น 00:00:... | พิมพ์ก่อน Wi-Fi เริ่ม แก้โดยพิมพ์หลัง `connectWifi()` (แก้แล้ว) ไม่กระทบเพราะใช้ broadcast |
-| node `send=ok` แต่ gateway ไม่รับ | `WIFI_CH` ไม่ตรงกับ channel ของ hotspot |
+| node `send=ok` แต่ gateway ไม่รับ | `WIFI_CH` ไม่ตรงกับ channel ของ hotspot (node รุ่น OTA ข้อ 2.18: ดูว่า `wifi=1` และ `ch=` ตรงกับ gateway ไหม) |
 | MQTT `rc=5` | Client ID/Token/Secret ผิดหรือสลับ |
 | คำเตือน `Pin is not configured as analog channel` ตอนบอร์ดบูต | มาจากบรรทัด `analogSetPinAttenuation(...)` ที่เรียกก่อน `analogRead` ครั้งแรก ไม่กระทบการทำงาน ลบบรรทัดนั้นออก (ลบจากโค้ดในโน้ตนี้แล้ว) |
 | อัปโหลดแล้วขึ้น `No more data to read from the serial port` ตอน `Hard resetting` | โค้ดมักลงครบแล้ว แต่พอร์ต USB สะดุดตอนรีเซ็ต ให้เปิด `pio device monitor` ดูว่าบอร์ดบูตปกติ ถ้าไม่ปกติ เปลี่ยนสาย/พอร์ต USB, ใส่ `upload_speed = 115200`, ปิดโปรแกรมที่จับ COM ค้างอยู่ |
@@ -1282,6 +1687,15 @@ npm run dev      # เปิด http://localhost:3000
 | Serial ขึ้น `AI ยังไม่พร้อม: dp1h=ยังไม่มี dp3h=ยังไม่มี` | ปกติหลังบอร์ดเพิ่งบูตหรือเพิ่งกลับมา ต้องสะสมประวัติความกดให้มีตัวอย่างอายุใกล้ 1 ชม. / 3 ชม. (ข้อ 2.14) อย่าถอดไฟ ถ้าบอร์ดดับเกิน ~12 นาที ประวัติต่อเนื่องจะนับใหม่ |
 | คำสั่ง `fake` แล้ว `ai_ready` ไม่เป็น true | ต้องมี node ส่งข้อมูลอยู่ (ค่า t/rh ต้องใหม่กว่า 30 วินาที) และ NTP ซิงก์แล้ว |
 | ตัวอักษรเพี้ยน (����) ที่ต้นบางบรรทัดของ Serial Monitor | พบเป็นครั้งคราว (ประมาณ 3 ครั้งใน ~30 บรรทัดที่เก็บไว้) ข้อมูลที่ส่งขึ้น cloud ไม่เสีย (`seq` ต่อเนื่อง `lost` = 0) สงสัยสาย/พอร์ต USB-Serial ลองเปลี่ยนสายสั้นแบบมีขาข้อมูลและพอร์ตอื่น ถ้ามีบอร์ดรีเซ็ตหรือ brownout ด้วยให้เช็กไฟ |
+| คอนโซลเว็บสั่ง gateway แล้ว Serial ไม่ขึ้น `MQTT msg [...]` | REST `PUT /v2/device/message?topic=cmd` อาจไม่ถึง gateway ที่ใช้ credential เดียวกัน ลอง Publish Message จาก NETPIE Dashboard ถ้าอันนั้นขึ้นแต่ REST ไม่ขึ้น ให้สร้าง Device NETPIE ตัวที่สองให้เว็บใช้ (ตอนนี้ใช้งานได้ ไม่ต้องทำ) |
+| คอนโซลสั่ง node แล้วขึ้น "node ไม่ตอบ" | `WIFI_CH` ไม่ตรงกับ channel ที่ gateway พิมพ์, `CMD_KEY` สองบอร์ดไม่ตรง, ยังไม่ได้อัปโหลดโค้ดใหม่ทั้งสองบอร์ด, หรือ node ยังไม่เคยส่งข้อมูลมา gateway (gateway จำ MAC จากแพ็กเก็ตล่าสุดของ node) |
+| build แล้ว `Serial` ทำงานเพี้ยน/หา `Console` ไม่เจอ | `#include "remote_console.h"` ต้องอยู่ท้ายสุดของ `#include` ทั้งหมด เพราะมี `#define Serial Console` |
+| servo ไม่หมุนทั้งที่ต่อ power bank (7 ธ.ค.) | ยังไม่ทราบสาเหตุ ไฟไม่น่าใช่ สงสัยโค้ด ให้เทียบกับ sketch servo เปล่าที่เคยหมุน (ข้อ 4.3 ลำดับ 14) |
+| Discord: `DISCORD: ยังไม่ได้ตั้ง DISCORD_WEBHOOK_URL` | `secrets.h` ไม่มีบรรทัดนี้หรือยังเป็นค่าตัวอย่าง `xxxx/yyyy` |
+| Discord: `HTTP 401/404` | webhook ผิดหรือถูกลบ สร้างใหม่แล้วใส่ `secrets.h` (โค้ดไม่ลองซ้ำเพราะไม่ช่วย) |
+| Discord: `heap ว่างต่อเนื่อง ... ข้าม TLS` | ก้อน heap ว่างน้อยกว่า `DISCORD_MIN_HEAP` ดูค่าจริงจาก `info` แล้วปรับค่า (ค่า 40000 เป็นค่าประมาณ) |
+| Discord: `429` | โดน rate limit โค้ดรอตาม `Retry-After` เอง ถ้าเกิดบ่อยแปลว่าเหตุการณ์รัว ให้เพิ่ม cooldown |
+| `discord test` แล้วไม่เห็นผลบนเว็บ | ผลพิมพ์ลง Serial จริงเท่านั้น รอ ~10 วินาทีแล้วสั่ง `discord` ดูตัวนับ `ok` |
 
 **ล้าง Shadow (PowerShell)**
 ```powershell
@@ -1294,6 +1708,49 @@ Invoke-RestMethod -Method Post -Uri "https://api.netpie.io/v2/device/shadow/data
 ### 2.10 Discord แจ้งเตือน (M6)
 
 ใช้ **Discord webhook** ไม่ต้องมีบอท ไม่ต้อง OAuth gateway ส่ง HTTPS POST ไปที่ URL ของ webhook โดยตรง
+
+**สถานะ 7 ธ.ค.: โค้ดจริงอัปโหลดลงบอร์ดแล้วและส่งข้อความเข้า Discord ได้** (ตัวอย่างโค้ดด้านล่างเป็นแนวคิดเดิม ไม่ได้ใช้แล้ว ให้ใช้ `include/discord_notify.h` แทน)
+
+**ไฟล์และการต่อเข้ากับ gateway**
+- `include/discord_notify.h` เป็นตัวส่ง: `loop()` เรียก `notifySend()` / `notifyf()` ซึ่งแค่ใส่ข้อความลงคิว (6 ช่อง ช่องละ 480 ไบต์) ไม่แตะเครือข่าย ส่วน `notify_task` (core 0, priority 1, stack 10 KB) ดึงจากคิวแล้ว POST แบบ HTTPS (`setInsecure()` = ไม่ตรวจใบรับรอง ต้องระบุในรายงานว่าเป็นต้นแบบ) ใช้ `Serial` จริง ไม่ผ่านคอนโซลดักผล
+- `src/gateway/main.cpp`: `#include "discord_notify.h"` **ก่อน** `remote_console.h`; `notifyBegin()` ใน `setup()`; `notifyWatch()` ถูกเรียกทุก 500 ms หลัง `rackDecide()` แล้วเทียบสถานะกับรอบก่อน ส่งเฉพาะตอนเปลี่ยน; มีคำสั่ง `discord` (ดูตัวนับ) และ `discord test` (ส่งข้อความทดสอบ)
+- `secrets.h`: `DISCORD_WEBHOOK_URL` ถ้ายังเป็นค่าตัวอย่าง `xxxx/yyyy` หรือไม่มีบรรทัดนี้ โค้ดจะปิดการแจ้งเตือนเองโดยไม่ทำให้ build ล้ม
+
+| เหตุการณ์ (`NotifyEvt`) | ส่งเมื่อ | cooldown |
+|---|---|---|
+| `NE_BOOT` | บอร์ดบูต (บอกสาเหตุ: เสียบไฟ/watchdog/brownout/panic ฯลฯ) | ไม่มี |
+| `NE_RAIN` | เซนเซอร์ฝนเปลี่ยนเป็นเปียก (บอกว่าราวจะทำอะไร: เข้าที่ร่ม / e-stop อยู่ / โหมดมือ / ตำแหน่งไม่แน่นอน) | 60 วินาที |
+| `NE_AI` | AI แนะนำเข้าที่ร่มขณะที่เซนเซอร์ยังแห้ง (ติดป้าย "ค่าจำลอง" ถ้าอยู่ในโหมด `fake`) | 60 วินาที |
+| `NE_SHADE` / `NE_SUN` | ราว**หมุนถึงตำแหน่งจริง** (ไม่ส่งตอน `sync` เพราะไม่ได้หมุน) | 60 วินาที ต่อชนิด |
+| `NE_ESTOP` | สั่ง/ปล่อย e-stop | ไม่มี |
+| `NE_NODE_OFF` / `NE_NODE_ON` | node เงียบเกิน 30 วินาที / กลับมา | ไม่มี |
+| `NE_TEST` | คำสั่ง `discord test` | ไม่มี |
+
+**กลไกกันพลาด:** รอ Wi-Fi สูงสุด 60 วินาทีแล้วทิ้ง, ลองซ้ำสูงสุด 3 ครั้ง, 429 รอตาม `Retry-After`, 4xx อื่นไม่ลองซ้ำ (webhook ผิด/ถูกลบ), ข้าม TLS ถ้าก้อน heap ว่างต่อเนื่อง < 40 000 ไบต์, ใส่ `allowed_mentions.parse = []` กัน `@everyone` เด้งทั้งเซิร์ฟเวอร์, ตัดข้อความกลางตัวอักษร UTF-8 ให้ถูกต้อง ตัวนับ `discordOk/Fail/Cooled/Dropped` และเวลา POST ล่าสุด (`discordLastMsOk`) ใช้เป็น metric ได้
+
+**ผลตรวจโค้ด (7 ธ.ค. อ่านโค้ดเท่านั้น ทดสอบ `utf8Trim` และการสร้าง JSON บนเครื่องคอมแล้วผ่าน ไม่ได้ build จริงและไม่ได้รันบนบอร์ด):** ไม่พบจุดที่ทำให้ build ล้มหรือคุม servo ช้าลง ข้อสังเกตที่ควรจัดการ
+
+| ข้อ | เรื่อง | ระดับ |
+|---|---|---|
+| 1 | ~~`route.ts` ยังไม่อนุญาต `discord` / `discord test`~~ **แก้แล้วและทดสอบแล้ว (7 ธ.ค.)** (ดูข้อ 2.17) | จบแล้ว |
+| 2 | `DISCORD_MIN_HEAP = 40000` เป็นค่าประมาณ ยังไม่เคยวัด ถ้า heap จริงหลังต่อ Wi-Fi + MQTT ต่ำกว่านี้ จะไม่มีข้อความออกเลย (ขึ้น `DISCORD: heap ว่างต่อเนื่อง ... ข้าม TLS`) แนะนำเพิ่ม `ESP.getMaxAllocHeap()` ในคำสั่ง `info` เพื่อดูค่าจริงก่อน | ควรทำก่อนเดโม |
+| 3 | cooldown 60 วินาทีของ `NE_SHADE`/`NE_SUN` ทำให้ข้อความที่สองของชนิดเดียวกันภายใน 1 นาทีหาย Discord อาจค้างที่ "ออกไปตากแล้ว" ทั้งที่ราวกลับเข้าที่ร่มแล้ว | น้อย ยอมรับได้ หรือตั้ง 0 ถ้าไม่กลัวรัว |
+| 4 | ผลของ `discord test` ('DISCORD: ส่งแล้ว ...') พิมพ์ลง Serial จริงจาก `notify_task` จึง**ไม่ขึ้นในล็อกเว็บ** ให้รอ ~10 วินาทีแล้วสั่ง `discord` ดูตัวนับ `ok` แทน | ข้อควรรู้ |
+| 5 | บรรทัด `DISCORD: ทิ้งข้อความ ... %.60s` อาจตัดตัวอักษรไทยกลางตัวใน Serial (เพี้ยนเฉพาะบนจอ ไม่กระทบข้อความที่ส่ง) | เล็กน้อย |
+| 6 | TLS กิน heap และอาจทำ heap แตกเป็นชิ้น ต้องดูว่าบอร์ดเดินต่อเนื่องได้เป็นชั่วโมงหลังเปิดใช้ (ดู `info` และ `heap=`) | ทดสอบหลังอัปโหลด |
+
+**ผลทดสอบบนบอร์ดจริง (7 ธ.ค. จากภาพหน้าจอ Discord ที่ผู้ใช้ส่งมา เวลาในช่องเป็นเวลาที่ข้อความเข้า):**
+
+| เวลา | ข้อความ | ยืนยันอะไร |
+|---|---|---|
+| ~09:23 | "ทดสอบ DryWise 🔔" | webhook ใช้ได้ (จาก PowerShell) |
+| ~09:23 | "🟢 DryWise gateway เริ่มทำงาน (สาเหตุ: เสียบไฟ/เปิดเครื่อง \| ราว: sun \| AI: พร้อม)" | `NE_BOOT` ทำงาน, โค้ดโหลดโมเดล AI ได้ และข้อความนี้เป็นหลักฐานเวลาที่ gateway รีบูต |
+| ~09:31 | "🤖 AI ทำนายว่าฝนอาจตกใน 1 ชั่วโมงข้างหน้า (โอกาส 89% เกณฑ์เข้าที่ร่ม 31%) [ค่าจำลองเพื่อเดโม ไม่ใช่เซนเซอร์จริง] ราวกำลังเข้าที่ร่ม" | `NE_AI` ทำงาน, ป้ายค่าจำลองขึ้นถูกต้อง, คำสั่ง `fake rh=90 hour=16:30` จากเว็บถึง gateway และ AI ทำนายได้ |
+| ~09:31 | "☂️ ราวเข้าที่ร่มแล้ว" | `NE_SHADE` ทำงาน (ส่งเมื่อ `act_task` หมุนครบเวลา ไม่ใช่หลักฐานว่า servo หมุนจริง เพราะไม่มี feedback ตำแหน่ง) |
+
+ทดสอบ `/api/cmd` ใน `localhost:3000` ผ่านครบ 3 อัน: `fake rh=90 hour=16:30` → `ok: true`, `discord` → `ok: true`, `fake rh=abc` → 400
+
+**ลำดับทดสอบ (ทำเสร็จบางส่วนแล้ว):** (1) ✅ ทดสอบ webhook ด้วย PowerShell (2) ใส่ URL ใน `secrets.h` ✅ (3) ✅ อัปโหลดแล้ว ข้อความ "🟢 เริ่มทำงาน" ขึ้น ยังไม่ได้ตรวจบรรทัด `DISCORD: พร้อม (notify_task)` ใน Serial (4) `discord test` แล้ว `discord` ดู `ok` และดูค่า stack เหลือต่ำสุดในบรรทัด `DISCORD: ส่งแล้ว` (ต่ำกว่า ~1500 ไบต์ให้เพิ่ม `DISCORD_STACK_BYTES`) **ยังไม่ได้ทำ** (5) หยดน้ำที่เซนเซอร์ฝน → ข้อความ ฝน/ราวเข้าที่ร่ม/ออกไปตาก **ยังไม่ได้ทำ** (ส่วน AI + เข้าที่ร่มผ่านแล้วด้วย `fake`) (6) ถอดไฟ node → ข้อความ node ออฟไลน์ภายใน ~30 วินาที **ยังไม่ได้ทำ** (7) `estop` / `release` **ยังไม่ได้ทำ** (8) ปิด hotspot แล้วเปิด ข้อความต้องไม่ค้างเกิน 60 วินาที **ยังไม่ได้ทำ** ข้อ 6–8 ควรทำหลัง field test จบ เพราะกระทบข้อมูล
 
 **ตั้งค่า**
 1. สร้าง Discord server ของกลุ่ม (หรือใช้อันที่มี) แล้วสร้างช่อง เช่น `#drywise-alerts`
@@ -1310,7 +1767,7 @@ Invoke-RestMethod -Method Post -Uri $url -ContentType "application/json; charset
 ```
 ข้อความต้องขึ้นในช่อง Discord (คำสั่งไม่แสดงผลลัพธ์เพราะตอบ 204)
 
-**โค้ดฝั่ง gateway (ตัวอย่าง)**
+**โค้ดฝั่ง gateway (ตัวอย่างแนวคิดเดิม ไม่ได้ใช้แล้ว)**
 ```cpp
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -1450,7 +1907,7 @@ bool sendDiscord(const char *text) {
 **ข้อควรรู้**
 - ความกดอากาศเขตร้อนมีการขึ้นลงตามชั่วโมงของวันอยู่แล้วราว 1–2 hPa ต่อวัน (ประมาณจากความรู้ทั่วไป ยังไม่ได้ยืนยันกับข้อมูลพื้นที่) โมเดลจึงต้องมีฟีเจอร์ "ชั่วโมงของวัน" ด้วย
 - ความกดจากเซนเซอร์เป็นความกดที่สถานี (station pressure) จึงตรงกับ `surface_pressure` ของ Open-Meteo มากกว่า `pressure_msl`
-- WiFi channel ของ hotspot เปลี่ยนได้เอง (เคยเป็น 1 แล้วเป็น 11) ถ้าข้อมูลจาก node หยุดมา ให้เช็ก `WIFI_CH` ใน node เทียบกับ `channel=` ที่ gateway พิมพ์
+- WiFi channel ของ hotspot เปลี่ยนได้เอง (เคยเป็น 1 แล้วเป็น 11) ถ้าข้อมูลจาก node หยุดมา ให้เช็ก `WIFI_CH` ใน node เทียบกับ `channel=` ที่ gateway พิมพ์ (node รุ่น OTA ข้อ 2.18 ไม่ต้อง: สั่ง `info` ดู `ch=` และ `wifi=` ของทั้งสองบอร์ดแทน)
 - baseline if-else เพื่อเทียบกับโมเดล: "ความกดลด > X hPa ใน 3 ชม. และความชื้นสูง -> เสี่ยงฝน" (สคริปต์ใน `ml/` หาค่า X และเกณฑ์ความชื้นจากข้อมูลให้)
 
 **ถ้า `BMP280 not found`**
@@ -1483,7 +1940,7 @@ bool sendDiscord(const char *text) {
 - ทุก 1 นาที ประกอบฟีเจอร์ `dp1h, dp3h, t_c, rh, hour_sin, hour_cos` จาก `histDelta()` (BMP280 + NVS), ค่า DHT22 ล่าสุดจาก node (ต้องใหม่กว่า 30 วินาที) และเวลาท้องถิ่น UTC+7 จาก NTP แล้วเรียก `rain_predict()`
 - ทำนายเมื่อครบเงื่อนไขเท่านั้น: มี `dp1h` และ `dp3h`, ซิงก์เวลาแล้ว, มี t/rh สด ถ้าไม่ครบ `ai_ready = false` และไม่เดาค่า
 - คำแนะนำ (hysteresis): `p ≥ RAIN_P_ON` (0.31) เข้าที่ร่มทันที, `p < RAIN_P_OFF` (0.15) ต้องต่ำต่อเนื่อง 10 นาทีถึงจะออกไปตาก, ระหว่างสองเกณฑ์คงสถานะเดิม, เซนเซอร์ฝนเปียกเข้าที่ร่มทันที, ไม่มีผลทำนายนานเกิน 10 นาทีไม่ค้างที่ร่ม
-- `shade_advice = rainState || aiAdvice` ตอนนี้ยังไม่มี servo จึงเป็นแค่คำแนะนำ
+- `shade_advice = rainState || aiAdvice` เป็นคำแนะนำที่ `rackDecide()` ใช้สั่งราวในโหมดอัตโนมัติ (ยังไม่ได้ทดสอบกับกลไกจริง)
 - ชั่วโมงของวันบนบอร์ดเป็นทศนิยม (14.75) ส่วนตอนเทรนเป็นชั่วโมงเต็ม เป็นการประมาณ
 
 **ฟิลด์ JSON ใหม่**
@@ -1501,7 +1958,7 @@ bool sendDiscord(const char *text) {
 | คำสั่ง | ทำอะไร |
 |---|---|
 | `ai` | แสดงผลทำนายและฟีเจอร์ล่าสุด |
-| `fake <dp1h> <dp3h> [rh]` | ป้อนค่าจำลองนาน 15 นาที เช่น `fake -1.5 -3.0 85` ข้อมูลที่ส่งขึ้น cloud จะติด `ai_test = true` |
+| `fake <dp1h> <dp3h> [rh] [t] [hour]` | ป้อนค่าจำลอง **นาน 15 นาที** (นับใหม่ทุกครั้งที่สั่ง) ใส่ `-` = ช่องนั้นใช้ค่าจริง, ใส่ชื่อได้ เช่น `fake rh=90 hour=16:30`, `hour` เป็น `16.5` หรือ `16:30` ช่องที่ไม่ได้ระบุใช้ค่าจริง ข้อมูลที่ส่งขึ้น cloud จะติด `ai_test = true` |
 | `fake off` | ยกเลิก |
 
 **สิ่งที่ทดสอบแล้ว**
@@ -1510,7 +1967,8 @@ bool sendDiscord(const char *text) {
 |---|---|
 | บนคอม (ข้อมูลโมเดลจำลอง ไม่ใช่โมเดลจริง) | `predict()` ตรงกับ sklearn (ต่างกัน ~1e-7) และ state machine ผ่านทุกเงื่อนไข (NaN, เข้าที่ร่มทันที, รอครบ 10 นาที, รีเซ็ตตัวจับเวลา, ฝนจริง, ไม่มีผลทำนาย, ข้ามจุดล้นของ `millis()`) ตรวจ syntax กับชุดจำลองของ Arduino ทั้งแบบมีและไม่มี `rain_model.h` |
 | บนบอร์ดจริง (4 ธ.ค. 2026 21:08 น. เวลาไทย) | โหลดโมเดลได้ `ON=0.31 OFF=0.15`; NTP ถูกต้อง (`hour=21.18` ตรงกับเวลาจริง); ประวัติใน NVS มี 25 ค่า: 16 ค่าเก่าอายุ ~8.1 วัน (26 พ.ย. 16:10–17:29) กับ 9 ค่าใหม่ต่อเนื่อง 42 นาที แสดงว่าบอร์ดดับราว 8 วัน โค้ดจัดการถูกต้อง (`hist_min = 42`, `dp1h_ok`/`dp3h_ok = false`) ข้อความ `AI ยังไม่พร้อม` บอกสาเหตุถูก |
-| บนบอร์ดจริง: คำสั่ง `fake -1.5 -3.0 85` | `ai_ready = true`, `ai_test = true`, `p_rain = 0.017`, `shade_advice = false`, `ai_us = 441` ผ่านทั้งสายถึง NETPIE |
+| บนบอร์ดจริง: คำสั่ง `fake -1.5 -3.0 85` |  `ai_ready = true`, `ai_test = true`, `p_rain = 0.017`, `shade_advice = false`, `ai_us = 441` ผ่านทั้งสายถึง NETPIE |
+| บนบอร์ดจริง 7 ธ.ค. ~09:31: `fake rh=90 hour=16:30` สั่งจากเว็บผ่าน `/api/cmd` | AI ทำนาย **p = 89%** (เกิน ON 31%) → `NE_AI` แจ้ง Discord และราวสั่งเข้าที่ร่ม (`NE_SHADE`) ผลทำนายออกมาได้แปลว่า `dp1h`, `dp3h`, `t` ค่าจริงและ NTP ครบ (ช่องที่ไม่ได้ `fake` ใช้ค่าจริง) |
 
 ยังไม่ได้ทดสอบ: การทำนายด้วยค่าจริงทั้งหมด (ต้องรอประวัติ) และการ build ด้วย toolchain จริงของ ESP32 สำหรับไฟล์เวอร์ชันนี้ (ที่ใช้อยู่บนบอร์ดคือเวอร์ชันนี้ที่ build ผ่านแล้ว)
 
@@ -1524,7 +1982,14 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 .venv\Scripts\python.exe check_point.py -1.5 -3.0 30.1 85 21.18
 ```
 
-**ที่ต้องทำต่อสำหรับเดโม (ยังไม่ได้ทำ):** ขยายคำสั่ง `fake` ให้ป้อน `t` และ `hour` ด้วย และทำสคริปต์เลือกกรณีจริงจากข้อมูล Open-Meteo ที่ฝนเริ่มตกและโมเดลทำนายถูก แล้วพิมพ์คำสั่ง `fake` พร้อมใช้ เป็น replay ข้อมูลจริง ต้องบอกในรายงานว่าเป็น replay ส่วนเดโมจริงใช้เซนเซอร์ฝน (หยดน้ำ/สเปรย์) ทำให้ราวเข้าที่ร่มได้อยู่แล้ว
+**ค่าจำลอง (`fake`) อยู่นานแค่ไหน และ AI ทำนายเมื่อไร**
+- **อยู่ 15 นาทีนับจากคำสั่ง `fake` ล่าสุด** (`FAKE_MS`) สั่ง `fake` ซ้ำ = นับใหม่ `fake off` = ยกเลิกทันที รีบูตบอร์ด = หายเพราะเก็บใน RAM การหมดเวลาถูกตรวจในรอบ AI (ทุก 60 วินาที) จึงอาจช้าได้ถึง ~1 นาที แล้ว Serial พิมพ์ `AI: ค่าจำลอง (fake) หมดเวลา กลับไปใช้ค่าจริง` และ `ai_test` กลับเป็น false ในแพ็กเก็ตถัดไป (เช่น สั่งตอน 09:31 จะหมดราว 09:46–09:47)
+- **`fake` จำลองเฉพาะช่องที่ระบุ** ช่องอื่นยังเป็นค่าจริง (เช่น `fake rh=90 hour=16:30` ใช้ `dp1h`, `dp3h`, `t` จริง)
+- **AI ทำนายทุก 60 วินาที** (`AI_PERIOD_MS`) และทำนายทันทีหลังสั่ง `fake` / `fake off` ต้องมีครบ: `dp1h`, `dp3h` (ประวัติความกดอายุใกล้ 1 ชม./3 ชม. ±6 นาที ไม่ขาดเกิน 12 นาที), `t`/`rh` จาก node ที่ใหม่ไม่เกิน 30 วินาที และ NTP ซิงก์แล้ว ไม่ครบ = `ai_ready=false` ค่าจริงที่ส่งขึ้น Shadow คือ `p_rain` (อัปเดตทุก 5 วินาทีตามแพ็กเก็ต node แต่ค่าเปลี่ยนทุก 60 วินาที) ดูค่าล่าสุดด้วยคำสั่ง `ai` ซึ่งแสดง `fake=0/1`
+- **หลังหมดเวลา `fake` ราวไม่ได้กลับทันที** `p` กลับเป็นค่าจริง แต่ลอจิก hysteresis คงสถานะเดิม: ต้องมี `p < 0.15` ต่อเนื่อง 10 นาทีถึงจะออกไปตาก ถ้า `p` จริงอยู่ระหว่าง 0.15–0.31 ราวจะค้างที่ร่มต่อไป ดังนั้นหลังเดโมที่ใช้ `fake` ควรคาดว่าราวอยู่ที่ร่มอีก ≥10 นาที (สั่ง `sun` เป็นโหมดมือได้ 10 นาที แต่พอหมดเวลาถ้า AI ยังแนะนำร่มก็จะกลับเข้าร่มอีก)
+- ข้อมูลช่วงที่ `ai_test = true` **ไม่ใช่ผลจริง** ต้องตัดออกจากการคำนวณ metric ของ AI และ `rack_pos` ช่วงนั้น และถ้าใช้ในเดโมต้องบอกตรง ๆ ว่าเป็นการจำลอง (replay)
+
+**สถานะการทำเดโม AI (7 ธ.ค.):** ฝั่งเฟิร์มแวร์ขยาย `fake` ให้ป้อน `t` และ `hour` แล้วและทดสอบผ่าน (`fake rh=90 hour=16:30` → p = 89%) เหลือแค่ (ไม่บังคับ) ทำสคริปต์เลือกกรณีจริงจากข้อมูล Open-Meteo ที่ฝนเริ่มตกและโมเดลทำนายถูก แล้วพิมพ์คำสั่ง `fake` พร้อมใช้ ถ้าไม่ทำ ใช้คำสั่ง `fake rh=90 hour=16:30` เป็นเดโมได้เลย แต่ต้องบอกในรายงานว่าเป็นการจำลองไม่ใช่ฝนจริง
 
 **ฝั่งเว็บที่ต้องแก้ (ยังไม่ได้ทำ)**
 - `lib/types.ts` เพิ่ม `ai_ready`, `ai_test`, `ai_us`, `shade_advice` (เพิ่มในข้อ 2.6 แล้ว)
@@ -1534,7 +1999,7 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 
 ### 2.15 เซนเซอร์แสง (ชนิดที่ 5 ของ M1) ตัดสินใจซื้อ BH1750
 
-**สถานะ:** ยังไม่ได้ซื้อและยังไม่ได้ต่อ โค้ดอ่านค่ายังไม่ได้เขียน (ตอนนี้ gateway ไม่ได้อ่านแสง)
+**สถานะ:** ◐ เขียนโค้ดอ่าน BH1750 ใน gateway แล้ว (ข้อ 2.4, 2.16) ยังไม่ได้ซื้อ/ต่อ/ทดสอบบนบอร์ด **ต่อที่ gateway ไม่ใช่ node** (node ไม่ต้องแก้และไม่ต้องอัปโหลดใหม่)
 
 **เลือก BH1750 (โมดูล GY-302 / GY-30 หรือที่ขายเป็น BH1750FVI)** BH1750FVI เป็นชื่อรุ่นเต็มของชิปตัวเดียวกัน ใช้แทนกันได้
 
@@ -1551,7 +2016,454 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 **ติดตั้ง:** อยู่ที่ gateway ใกล้ราว ชี้ขึ้นฟ้า ได้รับแสงเท่ากับผ้า ไม่อยู่ในกล่องปิดมิดหรือที่ร่ม กันน้ำด้วยแผ่นพลาสติกใสบางหรือหลังคาเล็ก (แสงจะลดลง ให้ตั้งเกณฑ์จากค่าที่วัดจริง)
 **ใช้ทำอะไร:** เงื่อนไข "แสงพอ" ในลอจิกออกไปตาก (ข้อ 4.7) และเป็นเซนเซอร์ชนิดที่ 5 ของ M1 เก็บค่า lux ตลอดวัน (เช้า/เที่ยง/เย็น/ฟ้าครึ้ม/กลางคืน) แล้วค่อยเลือกเกณฑ์
 **ทางสำรอง:** KY-018 ที่มีอยู่ (S -> GPIO34, VCC -> 3V3) ได้แสงสัมพัทธ์ นับเป็นเซนเซอร์ชนิดแสงเหมือนกัน เกณฑ์ต้องตั้งจากค่าที่วัดเอง
-**ถ้าต่อแล้ว:** ต้องเพิ่มไลบรารี (`claws/BH1750` หรือ `adafruit/Adafruit BH1750`) อ่านค่าใน gateway ส่งฟิลด์ `lux` ขึ้น NETPIE เพิ่มใน Schema และแสดงบนเว็บ
+**ในโค้ดแล้ว:** ไลบรารี `claws/BH1750`, อ่านทุก 2 วินาที (โหมด continuous high-res), ส่งฟิลด์ `lux`, คำสั่ง Serial `scan` / `lux` **ที่เหลือหลังต่อ:** ตรวจ `scan` เห็น 0x23 + 0x76, ดู `lux` เปลี่ยนเมื่อบัง/ส่องไฟ, ยืนยันว่า `claws/BH1750` เวอร์ชันที่ลงรองรับ `begin(mode, addr, &Wire)`, เพิ่ม `lux` ใน Schema (ทำแล้วในข้อ 2.5), แสดงบนเว็บ, ตั้งเกณฑ์ "แสงพอ" จากค่าที่วัดทั้งวัน (ยังไม่ได้ใส่ในลอจิก)
+
+### 2.16 Servo MG996R 360° + ปุ่มสั่งบนเว็บ + BH1750 บน gateway (BH1750 ทดสอบแล้ว servo โค้ดเขียนใหม่ ยังไม่ได้ทดสอบบน gateway)
+
+**สถานะ:** BH1750 ต่อและทดสอบแล้ว (~70 lux ในห้อง) ส่วน servo เปลี่ยนมาใช้แบบ **360° หมุนต่อเนื่อง** ตามไฟล์สรุป `MG996R_360_Servo_Control_Summary.md` (ทดสอบ servo เปล่าหมุนไป ~90° และกลับได้) โค้ดใน gateway เขียนใหม่ตามนั้น ตรวจ syntax และจำลองลอจิกบนคอมแล้ว แต่ **ยังไม่ได้ build ด้วย PlatformIO จริง ไม่ได้รันกับ servo บน gateway และไม่ได้ทดสอบกับ NETPIE** อย่านับเป็น ✅ จนกว่าจะทดสอบตามขั้นตอนด้านล่าง
+
+**ขอบเขต:** servo และ BH1750 อยู่ที่ **gateway** ทั้งคู่ node ไม่ต้องแก้ ไม่ต้องอัปโหลดใหม่ และ `messages.h` ไม่เปลี่ยน ปุ่ม e-stop จริงยังไม่มี ใช้คำสั่ง `estop` ทาง Serial/เว็บแทน
+
+**servo 360° ต่างจากแบบมุมอย่างไร:** `write()` ใช้คุมทิศทาง/ความเร็ว ไม่ใช่มุม และไม่มี feedback ตำแหน่งราวจึงรู้จาก "ตัวแปรที่จำไว้ + เวลาที่หมุน" เท่านั้น
+
+| การกระทำ | คำสั่งที่ส่ง | เวลา | หมายเหตุ |
+|---|---|---|---|
+| กางออกไปตากแดด (`sun`) | `write(1)` | 740 ms | `SERVO_CMD_OPEN`, `SERVO_OPEN_MS` |
+| หุบเข้าที่ร่ม (`shade`) | `write(179)` | 750 ms | `SERVO_CMD_CLOSE`, `SERVO_CLOSE_MS` |
+| หยุด | `write(90)` | | `SERVO_CMD_STOP` แล้ว `detach()` ถ้า servo ค่อย ๆ ไหลตอนสั่งหยุด ให้ปรับค่านี้ |
+
+`attach(pin, 1000, 2000)` ทำให้พัลส์จริงประมาณ 1005 µs (`write(1)`), 1500 µs (หยุด), 1994 µs (`write(179)`) เวลา 740/750 ms เป็นค่าจากการทดสอบเฉพาะ servo และกลไกตัวนั้น เมื่อใส่กลไก/ผ้าจริงต้องปรับใหม่
+
+**ต่อสาย (gateway)**
+
+| อุปกรณ์ | ขา |
+|---|---|
+| MG996R signal (ส้ม/เหลือง) | GPIO13 (D13) |
+| MG996R V+ (แดง) | **ไฟ 5 V แยก** (power bank หรืออแดปเตอร์ 5 V ≥ 2 A) ไม่ผ่านบอร์ด |
+| MG996R GND (น้ำตาล) | GND ของแหล่งไฟ **และ GND ของบอร์ด (ต้องร่วมกัน)** |
+| ตัวเก็บประจุ 1000 µF 16 V | คร่อม V+/GND ใกล้ servo (ขายาว = +, ขาสั้นมีแถบ = −) |
+| บอร์ด gateway | ไฟจาก USB (คอมหรือ power bank) ตามปกติ |
+| BH1750 VCC / GND / SDA / SCL / ADDR | 3V3 / GND / GPIO21 / GPIO22 / ลอย (ร่วมสาย I2C กับ BMP280) |
+
+**อาการเดิมและสาเหตุ (วินิจฉัยจากอาการ ยังไม่ได้วัดแรงดัน):** เสียบ V+/GND/D13 ของ servo กับบอร์ดแล้วอัปโหลดโค้ดไม่ได้ ถอดแล้วอัปได้ สั่งแล้วโค้ดบอกว่าทำงานแต่ servo ไม่หมุน สักพักบอร์ดไม่ตอบทั้ง Serial และปุ่ม EN ต้องถอด USB รอ ~10 วินาที ไฟ LED ที่ D13 ตอน sweep ก็ไม่ติด สรุปว่า **ไฟไม่พอ**: MG996R กินกระแสเป็นแอมป์ตอนเริ่มหมุน/รับโหลด แต่ USB ของคอมให้ได้ราว 0.5 A และขา Vin ก็ดึงจาก USB เดียวกัน แรงดันตกจนบอร์ดค้าง/รีเซ็ต ไม่น่าเป็นที่ขา D13 เสีย สิ่งที่ควรเช็กเพิ่มถ้ายังไม่หมุนหลังแยกไฟ: GND ร่วมกับบอร์ดหรือยัง (ไม่ร่วม = สัญญาณไม่มีจุดอ้างอิง servo ไม่ขยับ), แรงดันที่ขั้ว servo ได้ 5 V จริงไหม, และบั๊ก ESP32Servo ด้านล่าง
+
+**ข้อควรระวังเรื่องไฟ servo**
+- ห้ามต่อ + ของแหล่งไฟเข้า Vin/3V3 หรือขาอื่นของบอร์ด บอร์ดใช้ไฟจาก USB อย่างเดียว
+- อแดปเตอร์ที่เป็นหัวแจ็ค **อย่าเสียบสายจัมพ์เข้ารูแจ็ค** (หลวม ไฟตก ช็อตได้) ใช้ตัวแปลง DC jack ตัวเมียแบบมีขั้วสกรู หรือตัดปลอกสาย (ถอดปลั๊กก่อน ตรวจขั้วด้วยมัลติมิเตอร์หรือ LED + ตัวต้านทาน 220 Ω ก่อนต่อ servo)
+- ตรวจให้แน่ว่าอแดปเตอร์เป็น 5 V ถ้าเป็น 9/12 V ห้ามต่อ MG996R (ทน 4.8–7.2 V)
+- power bank บางรุ่นตัดไฟเองเมื่อกระแสต่ำ ถ้าบอร์ดดับเองระหว่าง field test ให้ใช้รุ่นที่มีโหมด always-on หรือใช้อแดปเตอร์แทน
+- โค้ดส่งสัญญาณให้ servo เฉพาะตอนหมุนและ `detach()` หลังหยุด ไม่ส่งพัลส์ค้าง
+
+**ลอจิกของ `act_task` / `rackDecide` (gateway)**
+- ตัวแปรหลัก `rackPos` = `sun` (กางออก) / `shade` (อยู่ร่ม) / `unknown` และ `rackWant` = ตำแหน่งที่ต้องการ `act_task` หมุนเมื่อ `rackWant != rackPos` เท่านั้น (ไม่สั่งซ้ำ ไม่หมุนเลยทุกครั้ง)
+- ลำดับตัดสิน: e-stop > สั่งมือ (หมดอายุ 10 นาทีแล้วกลับอัตโนมัติ) > อัตโนมัติ
+- อัตโนมัติ: เซนเซอร์ฝนเปียก (`rainState`) หรือ AI แนะนำ (`aiAdvice`, ปิดได้ด้วย `RACK_USE_AI 0`) -> `shade` มิฉะนั้น `sun` เช่น ฝนติด + อยู่ `sun` -> หุบเข้าร่มแล้วอัปเดต `rackPos = shade` ทันทีที่หมุนครบ การออกไปตากต่อจากฝนใช้ hysteresis 10 นาทีของ `rain_ai.h`
+- ก่อนเริ่มหมุนเขียน `unknown` ลง NVS ถ้าหมุนเสร็จจึงเขียนตำแหน่งจริง ถ้ารีบูต/e-stop กลางทาง `rackPos` เป็น `unknown` โหมดอัตโนมัติจะไม่หมุนจนกว่าจะสั่ง `sync sun|shade` (ตั้งให้ตรงของจริง) หรือสั่ง `sun`/`shade` (หมุนเต็มเวลา)
+- การหมุนแต่ละครั้งสั้น (≤ ~0.75 วินาที) จึงมีการจำกัดเวลาในตัว ไม่ขับต่อเนื่อง e-stop ตัดการหมุนได้ภายใน ~5 ms
+- e-stop เป็น latch จนกว่าจะสั่ง `release` ระหว่าง e-stop คำสั่ง `sun`/`shade` ถูกปฏิเสธ
+- ยังไม่ได้ใส่เงื่อนไข "เข้าที่ร่มเฉพาะเมื่อมีผ้า" และ "แสงพอให้ตาก" (มีค่า `lux` แล้ว รอตั้งเกณฑ์)
+- ลำดับ "สั่งมือชนะอัตโนมัติ" แปลว่าระหว่างโหมดมือ 10 นาที ถ้าสั่ง `sun` แล้วฝนตก ราวจะไม่หุบเอง (ถ้าอยากให้ฝนชนะเสมอ ต้องแก้ `rackDecide()`)
+
+**คำสั่ง** (พิมพ์ใน Serial หรือส่งผ่าน NETPIE `@msg`)
+
+| คำสั่ง | ความหมาย |
+|---|---|
+| `sun` หรือ `open` | กางออกไปตาก (โหมดมือ 10 นาที) |
+| `shade` หรือ `close` | หุบเข้าที่ร่ม (โหมดมือ 10 นาที) |
+| `auto` | กลับโหมดอัตโนมัติทันที |
+| `estop` หรือ `stop` / `release` | หยุดทันที (latch) / ปล่อย |
+| `sync sun` / `sync shade` | ตั้งตัวแปรตำแหน่งให้ตรงของจริง **โดยไม่หมุน** (Serial เท่านั้น ปุ่มเว็บยังไม่มี) |
+| `jog sun 300` / `jog shade 300` | หมุนตามเวลา (50–2000 ms) ไว้ปรับเวลา ไม่เปลี่ยนตัวแปรตำแหน่ง (Serial เท่านั้น) |
+| `rack` หรือ `status` | ดูสถานะ (`pos` `want` `mode` `moving` `estop` และค่ากาง/หุบที่ตั้งไว้) |
+
+**ข้อจำกัดที่ต้องบอกในรายงาน**
+- ไม่มี feedback ตำแหน่ง ความคลาดเคลื่อนสะสมตามโหลด แรงเสียดทาน แรงดันไฟ และแรงเฉื่อยหลังหยุด ควรมีที่กั้น/สวิตช์ปลายทางอย่างน้อยด้านหนึ่งเพื่อ "โฮมมิ่ง" (หมุนจนชนแล้วตั้ง `sync`) และ**ตรวจไม่ได้ว่าราวติดขัดจริง** ถ้าจะตรวจต้องมีการวัดกระแสหรือ limit switch
+- e-stop บนเว็บพึ่ง Wi-Fi และ NETPIE ถ้าเน็ตหลุดจะสั่งหยุดไม่ได้ ต้องมีทางตัดไฟ servo ด้วยมือ (ถอดสาย V+ หรือสวิตช์ในสาย 5 V) และ**ยังไม่ทราบว่าเกณฑ์ M7 ของวิชานับ e-stop บนเว็บไหม** ควรถามผู้สอน/TA
+- ช่องทางสั่งจากเว็บ (REST `PUT /v2/device/message?topic=cmd`) **ยังไม่ได้ยืนยันว่า gateway รับข้อความที่ส่งด้วย credential ของตัวเองได้** ถ้าไม่ได้ ให้ใช้ปุ่ม Publish Message บน NETPIE Dashboard (topic `cmd`) หรือสร้าง Device ตัวที่สองสำหรับเว็บ
+- `/api/cmd` ไม่มีการยืนยันตัวตน นอกจากตั้ง `CMD_PIN` ใน env (ถ้าเปิดใช้ ต้องให้หน้าเว็บส่ง header `x-cmd-pin` เองซึ่งโค้ดตัวอย่างยังไม่ได้ทำ) ถ้า deploy ขึ้น Vercel ต้องใส่ก่อน
+
+**ขั้นตอนทดสอบ (ตามลำดับ)**
+1. **ทดสอบไฟก่อน (ถอดสายสัญญาณ):** ต่อ servo กับไฟ 5 V แยก + ตัวเก็บประจุ + GND ร่วมกับบอร์ด ยังไม่เสียบสายสัญญาณ servo ต้องนิ่ง ไม่ร้อน ถ้าจะแยกว่าโค้ด/ขา D13 ปกติ ให้ต่อ LED + ตัวต้านทาน 220 Ω ที่ D13 เทียบ GND แล้วดูว่าสว่างเปลี่ยนเป็นช่วง ๆ ตอนสั่งหมุน
+2. ถอดแขน/ตะเกียบออก อัปโหลด gateway พิมพ์ `rack` ดูสถานะ จากนั้น `jog sun 300` / `jog shade 300` ดูว่าหมุนถูกทิศ ถ้าทิศกลับ ให้สลับค่า `SERVO_CMD_OPEN` / `SERVO_CMD_CLOSE` แล้วปรับ `SERVO_OPEN_MS` / `SERVO_CLOSE_MS` จนหมุนได้มุมที่ต้องการ ถ้า servo ค่อย ๆ ไหลตอนหยุด ปรับ `SERVO_CMD_STOP`
+3. ตั้งราวให้อยู่ตำแหน่งกางจริง แล้วพิมพ์ `sync sun` จากนั้นลอง `shade` / `sun` / `auto` / `estop` / `release` ดู log `RACK:` และดูว่าไม่หมุนซ้ำเมื่อสั่งตำแหน่งเดิม
+4. ต่อ BH1750 (ทำแล้ว) พิมพ์ `scan` ต้องเห็น 0x23 และ 0x76 พิมพ์ `lux` แล้วบังแสง/ส่องไฟมือถือ ค่าต้องเปลี่ยน
+5. ทดสอบช่องทางสั่ง (PowerShell ใช้ `$id` `$token` ของ gateway):
+```powershell
+Invoke-RestMethod -Method Put -Uri "https://api.netpie.io/v2/device/message?topic=cmd" -Headers @{Authorization="Device ${id}:${token}"} -ContentType "text/plain" -Body "shade"
+```
+   ใน Serial ควรเห็น `MQTT msg [@msg/cmd] shade`
+6. ทดสอบเซนเซอร์ฝน: พิมพ์ `auto` แล้วหยดน้ำ -> `rain` เป็น true -> ราวหุบเข้าที่ร่ม (`RACK: sun -> shade`) แห้งแล้วออกไปตากหลัง hysteresis
+7. ทดสอบ e-stop กลางทาง: สั่ง `shade` แล้วพิมพ์ `estop` ทันที -> `rack_pos` ต้องเป็น `estop` หลัง `release` ตัวแปรเป็น `unknown` ต้อง `sync` ใหม่
+8. ค่อยต่อปุ่มบนเว็บ (ไฟล์ด้านล่าง) และเทสต์ e-stop/release จากเว็บ
+
+**ทำไมไม่ใช้ไลบรารี ESP32Servo:** ทดสอบจริงแล้วกับ `madhephaestus/ESP32Servo` 6.0.0 + core 3.3.13 ได้ error `Pin 13 is already attached to LEDC` และ `PWM channel failed to configure` servo ไม่ขยับ (เป็นบั๊กเรียก `ledcAttachChannel` ซ้ำ) จึงเขียน `include/servo_pwm.h` ขับ servo ผ่าน LEDC ของ core โดยตรง (50 Hz, 14 บิต) ไม่ต้องลงไลบรารี ตรวจแล้วว่า duty ถูกต้อง (90° = 1228, 0° = 409, 180° = 2048) และ attach/detach เท่ากัน ยังไม่ได้ทดสอบกับ servo จริง (เมื่อใช้กับ servo 360° `write(1)` = ~1005 µs, `write(90)` = ~1500 µs, `write(179)` = ~1994 µs) หมายเหตุ: ไฟล์สรุป `MG996R_360_Servo_Control_Summary.md` ทดสอบด้วย ESP32Servo แล้วหมุนได้ แต่ gateway ยังใช้ `servo_pwm.h` เพื่อไม่เพิ่ม dependency และเลี่ยงบั๊กข้างต้น ถ้าจะสลับกลับไปใช้ ESP32Servo ต้องเปลี่ยนแค่ `PwmServo` เป็น `Servo` และ `attach()`
+
+**ไฟล์ใหม่: include/servo_pwm.h** (ใช้ร่วมกันทั้ง gateway และ servotest)
+```cpp
+#pragma once
+#include <Arduino.h>
+
+// ขับ servo (50 Hz) ผ่าน LEDC ของ arduino-esp32 โดยตรง ไม่ใช้ไลบรารี ESP32Servo
+// เหตุผล: ESP32Servo 6.0.0 + core 3.3.x เรียก ledcAttachChannel ซ้ำ ได้ error
+//   "Pin 13 is already attached to LEDC" และ servo ไม่ขยับ
+// ใช้งาน: PwmServo sv; sv.attach(pin, 500, 2500); sv.write(90); sv.detach();
+// ก่อน write() ครั้งแรกจะไม่มีพัลส์ออกที่ขา (ขาเป็น LOW) จึงไม่กระชาก
+class PwmServo {
+ public:
+  bool attach(int pin, int usMin = 500, int usMax = 2500) {
+    if (attached_) return true;
+    pin_ = pin;
+    usMin_ = usMin;
+    usMax_ = usMax;
+    if (!ledcAttach(pin_, FREQ_HZ, RES_BITS)) {
+      Serial.printf("PwmServo: ledcAttach ขา %d ล้มเหลว\n", pin_);
+      return false;
+    }
+    attached_ = true;
+    return true;
+  }
+
+  // deg = 0..180
+  void write(int deg) {
+    deg = constrain(deg, 0, 180);
+    writeUs(usMin_ + (long)(usMax_ - usMin_) * deg / 180);
+  }
+
+  void writeUs(long us) {
+    if (!attached_) return;
+    us = constrain(us, usMin_, usMax_);
+    uint32_t duty = (uint32_t)(((uint64_t)us * (1UL << RES_BITS)) / PERIOD_US);
+    ledcWrite(pin_, duty);
+  }
+
+  // หยุดส่งสัญญาณและดึงขาลง LOW
+  void detach() {
+    if (!attached_) return;
+    ledcDetach(pin_);
+    pinMode(pin_, OUTPUT);
+    digitalWrite(pin_, LOW);
+    attached_ = false;
+  }
+
+  bool attached() const { return attached_; }
+
+ private:
+  static const uint32_t FREQ_HZ   = 50;
+  static const uint8_t  RES_BITS  = 14;       // 16384 ระดับต่อ 20 ms ~ 1.2 us ต่อระดับ
+  static const uint32_t PERIOD_US = 20000;
+  int  pin_ = -1;
+  int  usMin_ = 500, usMax_ = 2500;
+  bool attached_ = false;
+};
+```
+
+**ไฟล์เดิม: src/servotest/main.cpp** (ทดสอบ servo แบบ**มุม** ใช้กับ MG996R 360° ไม่ได้ เพราะ `write()` ของ 360° คือทิศทาง/ความเร็ว ไม่ใช่มุม เก็บไว้อ้างอิง ปัจจุบันใช้คำสั่ง `jog` ใน gateway ทดสอบแทน)
+```cpp
+// servotest: ทดสอบ MG996R เปล่า ๆ บนบอร์ด gateway (ยังไม่ติดกลไก/ผ้า)
+// ใช้ดู 3 อย่าง: (1) บอร์ดรีเซ็ต/brownout ไหมตอน servo หมุน (2) หมุนได้ราบรื่นไหม (3) หามุม SUN/SHADE ที่ต้องการ
+// คำสั่งทาง Serial Monitor (พิมพ์แล้ว Enter):
+//   a <องศา>   หมุนช้า ๆ ไปมุมที่ระบุ เช่น  a 40   a 140
+//   sweep      หมุนไป-กลับ 40 <-> 140 สามรอบ
+//   off        หยุดส่งสัญญาณ (detach)
+#include <Arduino.h>
+#include "servo_pwm.h"
+
+#define SERVO_PIN  13      // D13
+#define US_MIN     500
+#define US_MAX     2500
+#define MIN_DEG    10
+#define MAX_DEG    170
+#define STEP_MS    25      // 1 องศาต่อก้าว
+
+PwmServo sv;
+bool attached = false;
+int  deg = 90;             // มุมที่ "คิดว่า" servo อยู่ตอนเปิดเครื่อง (ครั้งแรกอาจกระชากไปมุมนี้ ถอดแขน/ตะเกียบออกก่อน)
+
+void moveTo(int target) {
+  target = constrain(target, MIN_DEG, MAX_DEG);
+  if (!attached) {
+    sv.attach(SERVO_PIN, US_MIN, US_MAX);
+    sv.write(deg);
+    attached = true;
+    delay(300);
+  }
+  while (deg != target) {
+    deg += (target > deg) ? 1 : -1;
+    sv.write(deg);
+    delay(STEP_MS);
+  }
+  delay(700);              // รอให้นิ่ง
+  sv.detach();             // หยุดส่งสัญญาณ ไม่ให้ servo กินกระแสค้าง
+  attached = false;
+  Serial.printf("ถึง %d องศา\n", deg);
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(1000);
+  Serial.println("servotest พร้อม: a <องศา> | sweep | off");
+  Serial.println("ถ้าเห็น 'Brownout detector was triggered' หรือบอร์ดรีเซ็ตเองตอน servo หมุน = ไฟไม่พอ (ดูหมายเหตุเรื่องไฟ servo)");
+}
+
+void loop() {
+  if (!Serial.available()) return;
+  String cmd = Serial.readStringUntil('\n');
+  cmd.trim();
+  if (cmd.startsWith("a ")) {
+    moveTo(cmd.substring(2).toInt());
+  } else if (cmd == "sweep") {
+    for (int i = 0; i < 3; i++) { moveTo(40); moveTo(140); }
+  } else if (cmd == "off") {
+    if (attached) { sv.detach(); attached = false; }
+    Serial.println("หยุดส่งสัญญาณแล้ว");
+  } else if (cmd.length()) {
+    Serial.println("คำสั่ง: a <องศา> | sweep | off");
+  }
+}
+```
+
+**ไฟล์ใหม่ (เว็บ): app/api/cmd/route.ts**
+```ts
+import { NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
+
+// ส่งคำสั่งไปที่ gateway ผ่าน NETPIE (REST: PUT /v2/device/message?topic=cmd)
+// gateway subscribe "@msg/#" และอ่านเฉพาะ payload (sun | shade | auto | estop | release)
+const NETPIE_MSG_URL = "https://api.netpie.io/v2/device/message";
+const ALLOWED = new Set(["sun", "shade", "auto", "estop", "release"]);
+
+export async function POST(req: Request) {
+  const id = process.env.NETPIE_CLIENT_ID;
+  const token = process.env.NETPIE_TOKEN;
+  if (!id || !token) {
+    return NextResponse.json(
+      { error: "ยังไม่ได้ตั้ง NETPIE_CLIENT_ID / NETPIE_TOKEN ใน .env.local" },
+      { status: 500 },
+    );
+  }
+
+  // ถ้าจะ deploy ขึ้น Vercel ให้ตั้ง CMD_PIN ใน env เพื่อไม่ให้ใครก็ได้สั่งราวได้
+  const pin = process.env.CMD_PIN;
+  if (pin && req.headers.get("x-cmd-pin") !== pin) {
+    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  }
+
+  let cmd = "";
+  try {
+    const body = (await req.json()) as { cmd?: unknown };
+    cmd = typeof body.cmd === "string" ? body.cmd : "";
+  } catch {
+    return NextResponse.json({ error: "body ต้องเป็น JSON" }, { status: 400 });
+  }
+  if (!ALLOWED.has(cmd)) {
+    return NextResponse.json({ error: "คำสั่งไม่ถูกต้อง" }, { status: 400 });
+  }
+
+  try {
+    const res = await fetch(`${NETPIE_MSG_URL}?topic=cmd`, {
+      method: "PUT",
+      headers: {
+        Authorization: `Device ${id}:${token}`,
+        "Content-Type": "text/plain",
+      },
+      body: cmd,
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return NextResponse.json(
+        { error: `NETPIE ตอบ ${res.status}` },
+        { status: 502 },
+      );
+    }
+    return NextResponse.json({ ok: true, cmd });
+  } catch {
+    return NextResponse.json({ error: "เชื่อมต่อ NETPIE ไม่ได้" }, { status: 502 });
+  }
+}
+```
+
+**ไฟล์ใหม่ (เว็บ): components/RackControls.tsx**
+```tsx
+"use client";
+
+import { useState } from "react";
+
+type Cmd = "sun" | "shade" | "auto" | "estop" | "release";
+
+type Props = {
+  rackPos?: string;   // sun | shade | moving | estop | unknown (จาก Shadow: rack_pos)
+  rackMode?: string;  // auto | manual | estop (จาก Shadow: rack_mode)
+};
+
+const BUTTONS: { cmd: Cmd; label: string }[] = [
+  { cmd: "sun", label: "ออกไปตาก" },
+  { cmd: "shade", label: "เข้าที่ร่ม" },
+  { cmd: "auto", label: "อัตโนมัติ" },
+  { cmd: "release", label: "ปล่อย e-stop" },
+];
+
+export default function RackControls({ rackPos, rackMode }: Props) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  async function send(cmd: Cmd) {
+    setBusy(true);
+    setMsg("");
+    try {
+      const res = await fetch("/api/cmd", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cmd }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      setMsg(res.ok ? `ส่งคำสั่ง ${cmd} แล้ว` : data.error ?? "ส่งไม่สำเร็จ");
+    } catch {
+      setMsg("ส่งไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section style={{ display: "grid", gap: 12 }}>
+      <div>
+        ราว: <b>{rackPos ?? "—"}</b> · โหมด: <b>{rackMode ?? "—"}</b>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        {BUTTONS.map((b) => (
+          <button key={b.cmd} disabled={busy} onClick={() => send(b.cmd)}>
+            {b.label}
+          </button>
+        ))}
+        <button
+          disabled={busy}
+          onClick={() => send("estop")}
+          style={{ background: "#c62828", color: "#fff", fontWeight: 700 }}
+        >
+          E-STOP
+        </button>
+      </div>
+      {msg && <small>{msg}</small>}
+    </section>
+  );
+}
+```
+
+### 2.17 คอนโซลสั่งงานระยะไกล: สั่งได้ทั้ง gateway และ node โดยไม่ต่อคอม (ใช้งานได้แล้ว)
+
+**เป้าหมาย:** ตอนนี้บอร์ดต่อ power bank ไม่ได้ต่อคอม จึงต้องสั่งคำสั่งแบบที่เคยพิมพ์ใน Serial Monitor ได้จากที่อื่น (เช่น `t`, `p`, `r`, `s`, `info` ของ node และ `sun`, `shade`, `jog`, `fake` ของ gateway) และเห็นผลลัพธ์กลับมา โค้ดชุดนี้สร้างด้วย Claude (ต้องประกาศในรายงาน) แล้วผู้ใช้ทดสอบเองว่าใช้งานได้
+
+```
+เว็บ (คอนโซล) --POST /api/cmd--> NETPIE @msg/cmd  --> gateway  (รันคำสั่งเอง)
+                                 NETPIE @msg/node --> gateway --ESP-NOW--> node (รันคำสั่ง)
+ผลลัพธ์: node --ESP-NOW--> gateway --> Shadow (reply_id, reply_from, reply_cmd, reply) --> เว็บ
+```
+
+**หลักการ:** `include/remote_console.h` ห่อ `Serial` จริง (ยังพิมพ์ออก USB ตามเดิม) แล้วดักเก็บทุกบรรทัดที่ `Serial.printf/println` พิมพ์ระหว่างรันคำสั่ง ส่งกลับขึ้นเว็บ ท้ายไฟล์มี `#define Serial Console` จึงไม่ต้องแก้ `Serial.printf` เดิมสักจุด (ต้อง include เป็นไฟล์สุดท้าย) ทั้ง gateway และ node แยกเป็นฟังก์ชันรันคำสั่งตัวเดียว ใช้ร่วมกันทั้งทาง Serial และทางระยะไกล คำสั่งเดิมทั้งหมดใช้ได้เหมือนเดิม
+
+| ไฟล์ | ทำอะไร |
+|---|---|
+| `include/messages.h` | `Msg` เดิม (25 ไบต์ ไม่เปลี่ยน) + `CmdMsg` (71 ไบต์) / `ReplyMsg` (202 ไบต์) + `CMD_KEY` แยกจาก `Msg` ด้วยขนาดและไบต์แรก (`0xC1` / `0xC2`) |
+| `include/remote_console.h` | ห่อ Serial ให้ดักข้อความได้ (บัฟเฟอร์ ~1400 ไบต์, กรองบรรทัดถี่ ๆ เช่น `BH1750 lux=` และบรรทัด JSON ด้วย `skipPrefix`) |
+| `include/secrets.example.h` | เพิ่ม `CMD_KEY` (ใส่ค่าสุ่มของตัวเองใน `secrets.h` ทั้งสองบอร์ดใช้ค่าเดียวกัน) |
+| `src/node/main.cpp`, `src/gateway/main.cpp` | เพิ่มรับคำสั่ง/ตอบกลับ, คำสั่งใหม่ `info` `reboot` (ทั้งสองบอร์ด) และ `help` (gateway) gateway ส่งต่อคำสั่ง node ผ่าน ESP-NOW ไปยัง MAC ของ node ล่าสุดที่ส่งข้อมูลมา |
+| `web/app/api/cmd/route.ts` | รับ `{target, cmd}` ตรวจ allowlist + PIN แล้วส่งเข้า NETPIE (`topic=cmd` ของ gateway, `topic=node` ของ node) |
+| `web/components/CommandConsole.tsx`, `web/app/page.tsx` | ปุ่มลัด + ช่องพิมพ์ + ล็อกคำตอบ + ปุ่ม E-STOP ที่เห็นตลอด หน้าเว็บดึง `reply_*` ทุกรอบ |
+
+**การตั้งค่า:** `secrets.h` เพิ่ม `#define CMD_KEY 0x........UL` (ค่าสุ่มของตัวเอง) / `.env.local` ตั้ง `CMD_PIN=...` (บน Vercel **จำเป็น** ไม่งั้น API ปฏิเสธทุกคำสั่ง) / `lib/types.ts` เพิ่ม `reply?: string; reply_id?: number; reply_from?: string; reply_cmd?: string;`
+
+**คำสั่งที่เว็บส่งได้ (allowlist ใน `route.ts`)**
+- gateway: `sun open shade close auto estop stop release rack status sync sun|shade jog sun|shade <ms> scan lux ai info help reboot fake off fake <dp1h> <dp3h> [rh]`
+- node: `t p r s x c<กรัม> info help reboot`
+- **`route.ts` แก้แล้วและทดสอบแล้ว (7 ธ.ค.)**: เพิ่ม `discord`, `discord test` และ `fake` ที่รับ 1–5 ค่า (เรียงตำแหน่ง, ข้ามช่องด้วย `-`, ใส่ชื่อ `dp1h dp3h rh t hour`, `hour` แบบ `16:30`) และปฏิเสธคำสั่งยาวเกิน 63 ตัวอักษร (firmware รับได้ 63) ผลทดสอบผ่าน: `fake rh=90 hour=16:30` → ok, `discord` → ok, `fake rh=abc` → 400 firmware ตรวจช่วงค่าอีกชั้น (เช่น `rh` ต้อง 0–100)
+
+**สถานะ:** ✅ ผู้ใช้ทดสอบแล้วใช้งานได้ (7 ธ.ค.) ยังไม่ได้บันทึกว่าทดสอบครบทุกคำสั่งหรือไม่ และยังไม่ได้วัด latency ของคำสั่ง (เว็บ poll ทุก 2 วินาที คาดว่าเห็นผลใน ~2–4 วินาที) ใช้ช่วย debug servo ได้โดยไม่ต้องต่อคอม (`rack`, `jog sun 300`, `jog shade 300`)
+
+**ข้อจำกัด (ต้องเขียนในรายงาน)**
+- ใช้ได้เฉพาะตอน gateway ต่อ Wi-Fi + NETPIE ได้ ถ้าเน็ตหลุด สั่งอะไรไม่ได้ รวมถึง E-STOP บนเว็บ ต้องมีสวิตช์ตัดไฟ servo ด้วยมือ (ข้อ 4.9) และยังไม่ทราบว่าเกณฑ์ M7 นับ e-stop บนเว็บไหม
+- รองรับ node เดียว (gateway จำ MAC ของ node ที่ส่งข้อมูลมาล่าสุด) ถ้าเพิ่ม node ต้องเพิ่มการเลือกปลายทาง
+- ความปลอดภัยระดับต้นแบบ: ESP-NOW ไม่เข้ารหัส ใช้เพียง `CMD_KEY` กันแพ็กเก็ตมั่ว ๆ ฝั่งเว็บมี PIN + allowlist (ไม่ปล่อยข้อความอิสระถึงบอร์ด)
+- ผลลัพธ์ยาวสุดราว 700 ไบต์ต่อคำสั่ง (ที่เกินถูกตัด) node ตอบได้สูงสุด 4 แพ็กเก็ต
+- `s` ของ node ใช้ ~10 วินาที ระหว่างนั้น node ไม่ส่งข้อมูลเซนเซอร์ (`lost` อาจเพิ่ม) ถือว่าปกติ แต่ไม่ควรสั่งระหว่างเก็บ metric
+- `reboot` ของ gateway รีเซ็ตตัวนับ `lost` และ uptime ถ้าดับเกิน ~12 นาที ประวัติความกดจะนับต่อเนื่องใหม่ **ห้ามใช้ระหว่าง field test**
+- power bank บางรุ่นตัดไฟอัตโนมัติเมื่อกระแสต่ำ ถ้าบอร์ดดับเองให้ใช้รุ่นที่มีโหมดกระแสต่ำ/always-on
+- อัปโหลดโค้ดผ่าน Wi-Fi (OTA) เขียนโค้ดไว้แล้วแต่ยังไม่ได้ทดสอบ ดูข้อ 2.18 (รอบแรกยังต้องต่อสาย)
+
+### 2.18 OTA: อัปโหลดโค้ดผ่าน Wi-Fi ทั้ง gateway และ node (อัปโหลดลงบอร์ดแล้ว ใช้ได้ตามผู้ใช้แจ้ง ยังเหลือทดสอบ OTA ผ่าน Wi-Fi)
+
+**สถานะ (7 ธ.ค.):** เขียนโค้ดและเพิ่ม env แล้ว และ **อัปโหลดลงทั้งสองบอร์ดแล้ว ผู้ใช้แจ้งว่าใช้ได้** (gateway ขึ้นการเชื่อมต่อ ~16:54–16:57, node ~16:58–17:00) ส่วนการอัปโหลดผ่าน Wi-Fi จริง (แถว 4–5) และการเทียบ `ch=` (แถว 3) ยังไม่ได้บันทึกผล อย่านับ OTA เป็น ✅ เต็มจนกว่าจะทดสอบตามตารางท้ายข้อ ไฟล์ที่เตรียมไว้: `gateway_main_with_ota.cpp` (แทน `src/gateway/main.cpp`) และ `node_main_with_ota.cpp` (แทน `src/node/main.cpp`) แก้จากไฟล์ `main.cpp` / `main_1.cpp` ที่ผู้ใช้ส่งมา โค้ดตัวอย่างในข้อ 2.4 เป็นรุ่นก่อน OTA
+
+**เหตุผล:** ต้องแก้ servo และใส่ Embedded depth ซ้ำหลายรอบ ไม่อยากถอด/เสียบสายและขยับกลไกทุกครั้ง ผู้ใช้ตัดสินใจอัปโหลดระหว่าง field test โดยยอมรับว่าข้อมูลจะขาดช่วงสั้น ๆ (ต้องบันทึกในข้อ 4.3 ตารางเหตุการณ์)
+
+**สิ่งที่แก้ในโค้ด**
+
+| บอร์ด | การแก้ |
+|---|---|
+| gateway | เพิ่ม `#include <ArduinoOTA.h>` + บล็อก OTA (host `drywise-gw`) + เรียก `otaTick()` ต้น `loop()` เริ่ม OTA เองเมื่อ Wi-Fi ต่อแล้ว ตอนเริ่มอัปโหลดตั้ง `rackEstop = true` เพื่อหยุด servo ก่อนเขียนแฟลช ถ้าอัปโหลดล้มเหลวคืนค่า e-stop เดิม |
+| node | เพิ่ม `#include "secrets.h"` + `ArduinoOTA` ต่อ Wi-Fi ด้วย `WIFI_SSID`/`WIFI_PASS` (รอสูงสุด 10 วินาทีตอนบูต) host `drywise-node` ถ้าหลุดจะลองต่อใหม่ทุก 30 วินาทีโดยไม่บล็อก loop **peer ของ ESP-NOW เปลี่ยนเป็น `channel = 0`** (ตามช่องปัจจุบัน) เพราะต่อ hotspot ตัวเดียวกับ gateway ช่องจึงตรงกันเอง `WIFI_CH` เหลือเป็นช่องสำรองตอนต่อ Wi-Fi ไม่ได้ และคำสั่ง `info` ของ node เพิ่ม `wifi=` กับแสดง `ch=` จริง |
+
+**ที่ต้องตั้ง**
+1. `include/secrets.h` เพิ่ม `#define OTA_PASS "รหัสที่ตั้งเอง"` (ใช้ร่วมกันสองบอร์ด ห้าม commit; ถ้าลืม build จะหยุดพร้อมข้อความเตือน)
+2. `platformio.ini` เพิ่มท้ายไฟล์:
+```ini
+[env:node_ota]
+extends = env:node
+upload_protocol = espota
+upload_port = drywise-node.local
+upload_flags = --auth=${sysenv.OTA_PASS}
+
+[env:gateway_ota]
+extends = env:gateway
+upload_protocol = espota
+upload_port = drywise-gw.local
+upload_flags = --auth=${sysenv.OTA_PASS}
+```
+3. ไม่ต้องเพิ่ม `lib_deps` (`ArduinoOTA` และ `ESPmDNS` มากับ core)
+
+**วิธีใช้ (PowerShell)**
+```powershell
+# รอบแรก: ผ่าน USB (env เดิม; node = COM5, gateway = COM3 ตาม platformio.ini)
+pio run -e gateway -t upload
+pio run -e node -t upload
+
+# รอบถัดไป: ผ่าน Wi-Fi (ตั้งรหัสให้ตรงกับ OTA_PASS ใน secrets.h ในหน้าต่างเทอร์มินัลเดียวกัน)
+$env:OTA_PASS = "รหัสที่ตั้งเอง"
+pio run -e gateway_ota -t upload
+pio run -e node_ota -t upload
+```
+สองคำสั่งหลังจะ build แล้วอัปโหลดลงบอร์ดให้เลย ไม่ต้องทำอะไรเพิ่ม **เมื่อ** (1) บอร์ดนั้นเคยลงเฟิร์มแวร์รุ่น OTA ผ่าน USB แล้ว (2) บอร์ดทั้งสองและคอมอยู่ hotspot เดียวกัน และ hotspot ไม่กัน client ถึงกัน (3) `$env:OTA_PASS` ตรงกับ `OTA_PASS` ในโค้ด (ตัวแปรนี้อยู่เฉพาะหน้าต่างเทอร์มินัลนั้น เปิดใหม่ต้องตั้งซ้ำ) (4) ไฟล์ซอร์สที่ build เป็นรุ่นที่มี OTA ถ้า `.local` หาไม่เจอบน Windows ให้ใช้ IP จากบรรทัด `OTA: พร้อม ... ip=...` ใน Serial ใส่ใน `upload_port` แทน
+
+**ข้อจำกัดและความเสี่ยง (ใส่ในรายงาน)**
+- ครั้งแรกต้องใช้ USB และการอัปโหลดทำให้บอร์ดรีบูต: `seq` ของ node และ `lost`/uptime ของ gateway เริ่มนับใหม่ (gateway รับมือ `seq` ย้อนกลับได้ แต่ PDR ต้องแยกคำนวณเป็นช่วง) ค่า baseline ของ load cell และประวัติความกดอยู่ใน NVS ไม่หาย
+- `ArduinoOTA` ใช้รหัสผ่านยืนยันตัวตนเท่านั้น ไม่เข้ารหัสไฟล์ที่ส่ง (ระดับต้นแบบ เหมือน ESP-NOW ที่ไม่เข้ารหัส) ไม่นับเป็น E5
+- ถ้า Flash ใกล้เต็มช่อง OTA (ราว 1.25 MB ในตารางพาร์ทิชันปกติ แต่ยังไม่เคยดูตัวเลขจริง) อัปโหลดผ่าน Wi-Fi จะล้มเหลว ให้ดู `Flash: x%` ตอน build ก่อน และถ้าเพิ่ม E5 (TLS บน MQTT) ต้องเช็กซ้ำ
+- ช่วงที่ hotspot ล่ม บอร์ดที่ต่อ Wi-Fi ไม่ได้จะสแกนหาช่อง ทำให้ ESP-NOW ส่งพลาดชั่วคราว ถ้า OTA ไม่ตอบหลังสัญญาณหลุด-กลับมา ให้รีบูตบอร์ดนั้นหนึ่งครั้ง
+- ระหว่างอัปโหลด OTA ไปที่ node ตัว node หยุดส่งข้อมูล (`lost` เพิ่ม) และ gateway ไม่มีการแจ้ง Discord เรื่อง OTA โดยเฉพาะ (อาจเห็น node ออฟไลน์/กลับมา)
+- gateway ระหว่าง OTA จะหยุด servo ด้วย e-stop แบบชั่วคราว ถ้าอัปโหลดสำเร็จบอร์ดรีบูตและยึดตำแหน่งที่เก็บใน NVS ตามปกติ
+
+**ดู log (Serial monitor)**
+
+```powershell
+pio device monitor -e gateway   # COM3
+pio device monitor -e node      # COM5 (เปิดอีกหน้าต่างเทอร์มินัล ดูสองบอร์ดพร้อมกันได้)
+```
+- ต้องเสียบ USB กับคอม ออกจาก monitor ด้วย Ctrl+C พิมพ์คำสั่งแล้วกด Enter (ตั้ง `send_on_enter` ไว้แล้ว)
+- พอร์ต COM เปิดได้ทีละโปรแกรม ถ้าจะอัปโหลดผ่าน USB ให้ปิด monitor ก่อน หรือใช้ `pio run -e gateway -t upload -t monitor` ให้เปิด monitor ต่อทันที
+- **อัปโหลดผ่าน OTA ได้ขณะเปิด USB monitor ค้างไว้** (USB ใช้ดู log และจ่ายไฟ) จะเห็นบรรทัด `OTA: เริ่มอัปโหลด` / `OTA: เสร็จ` และข้อความบูตใหม่
+- Serial ผ่าน Wi-Fi ไม่มี ถ้าไม่ต่อคอมให้ใช้คอนโซลเว็บ (ข้อ 2.17) เช่น `info` `rack` ซึ่งเห็นได้เฉพาะผลลัพธ์ของคำสั่ง ไม่เห็นล็อกตอนบูตหรือข้อความ OTA
+- ถ้าต้องการ IP ของบอร์ดตอนไม่ได้ต่อคอม ดูจากรายชื่ออุปกรณ์ที่ต่ออยู่ในหน้าตั้งค่า hotspot ของมือถือ
+
+**ตารางทดสอบ (กรอกผลจริง)**
+
+| # | ทดสอบ | ผลที่ควรเห็น | สถานะ |
+|---|---|---|---|
+| 1 | ใส่ `OTA_PASS` + env ใหม่ + วางไฟล์ซอร์ส แล้ว `pio run -e gateway` และ `-e node` | build ผ่าน และจด `Flash: x%` ของทั้งสอง | ✅ อัปโหลดได้ (ผู้ใช้แจ้ง) ยังไม่ได้จดตัวเลข `Flash: x%` |
+| 2 | อัปโหลดผ่าน USB ทั้งสองบอร์ด (จดเวลาลงข้อ 4.3) | gateway: `OTA: พร้อม host=drywise-gw.local ip=...` / node: `WiFi OK ch=...` แล้ว `OTA: พร้อม` | ✅ ผู้ใช้แจ้งว่าใช้ได้: gateway ~16:54–16:57, node ~16:58–17:00 (7 ธ.ค.) |
+| 3 | สั่ง `info` ทั้งสองบอร์ด (ผ่านคอนโซลเว็บได้) | `wifi=1` และ `ch=` ของ node ตรงกับ gateway ข้อมูล node ยังเข้า gateway ต่อเนื่อง | ☐ |
+| 4 | `pio run -e gateway_ota -t upload` โดยแก้ข้อความ Serial หนึ่งบรรทัด | อัปโหลดสำเร็จ บอร์ดรีบูตและขึ้นข้อความใหม่ | ☐ |
+| 5 | `pio run -e node_ota -t upload` เช่นเดียวกัน | อัปโหลดสำเร็จ node กลับมาส่งข้อมูล | ☐ |
+| 6 | (ไม่บังคับ) สลับ hotspot/เปิดปิด hotspot แล้วดู `ch=` | node ตามช่องใหม่เองโดยไม่ต้องแฟลช | ☐ |
 
 ---
 
@@ -1594,7 +2506,7 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 | สเปรย์ขวดเล็ก + ถาดรองน้ำ | 1 | จำลองฝนที่เซนเซอร์ฝน | |
 | ผ้าทดสอบ (ผ้าเช็ดหน้าผืนเล็ก ทนกว่าทิชชู่) | หลายชิ้น | ตรวจ มี/ไม่มีผ้า | |
 
-ของในส่วนกลไก/servo **พักไว้เป็นตัวเลือก** (ข้อ 4.10, 4.11): servo MG996R, แหล่งไฟ servo (ที่ชาร์จมือถือ 5 V ≥ 2 A หรือ MB102), ตัวเก็บประจุ 470–1000 µF 16 V (ไม่บังคับแต่ควรมี), ปุ่มกด e-stop, แผ่นฐาน, น็อต/สกรู, เทปกาว/กาว, เคเบิลไทร์, ตะเกียบ, หลังคาจำลองที่ร่ม
+ของในส่วนกลไก/servo **พักไว้เป็นตัวเลือก** (ข้อ 4.10, 4.11): servo MG996R (แบบ 360°), แหล่งไฟ servo แยก (power bank / อแดปเตอร์ 5 V ≥ 2 A + ตัวแปลง DC jack แบบขั้วสกรู), ตัวเก็บประจุ 1000 µF 16 V (ไม่บังคับแต่ควรมี), ปุ่มกด e-stop, แผ่นฐาน, น็อต/สกรู, เทปกาว/กาว, เคเบิลไทร์, ตะเกียบ, หลังคาจำลองที่ร่ม
 
 ตัดออกจากรายการแล้ว: adapter 5 V 3 A (ไม่จำเป็นสำหรับโหลดเบา), relay KY-019 (ใช้แทน servo/e-stop ไม่ได้), turntable bearing (เพิ่มทีหลังถ้าตะเกียบแกว่ง)
 
@@ -1608,11 +2520,11 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 
 | # | งาน | เกี่ยวกับ | หมายเหตุ |
 |---|---|---|---|
-| 1 | Actuator (servo หรือทางเลือกอื่น) + โค้ดควบคุม + e-stop + timeout | M2, M4, M7 | ปิดลูป: `shade_advice` -> actuator (ข้อ 4.7, 4.11) ถ้า servo ไม่ทัน ใช้ actuator อื่นที่นับตามเกณฑ์ (ข้อ 4.10) |
-| 2 | Discord webhook + `notify_task` | M6 | ข้อ 2.10 ทดสอบ webhook จาก PowerShell ก่อน |
-| 3 | เซนเซอร์แสง (BH1750) + ส่งฟิลด์ `lux` | M1 | ข้อ 2.15 |
+| 1 | Actuator (servo หรือทางเลือกอื่น) + โค้ดควบคุม + e-stop + timeout | M2, M4, M7 | ปิดลูป: `shade_advice` -> actuator (ข้อ 4.7, 4.11) ถ้า servo ไม่ทัน ใช้ actuator อื่นที่นับตามเกณฑ์ (ข้อ 4.10) **โค้ดเขียนใหม่สำหรับ servo 360° แล้ว (ข้อ 2.16) เหลือแยกไฟ servo, ทดสอบกับ gateway จริง และทำกลไก** |
+| 2 | Discord webhook + `notify_task` | M6 | ✅ อัปโหลดแล้ว แจ้งเตือนได้จริง 3 ประเภท (7 ธ.ค.) เหลือทดสอบประเภทอื่นหลัง field test (ข้อ 2.10) |
+| 3 | เซนเซอร์แสง (BH1750) + ส่งฟิลด์ `lux` | M1 | ✅ ทำแล้ว ต่อ/ทดสอบแล้ว (~70 lux ในห้อง) เว็บแสดง `lux` แล้ว (ข้อ 2.15) |
 | 4 | Git: ทุกคน commit, ตรวจ `.gitignore` ไม่มี secrets | M8 | `git check-ignore -v include/secrets.h` |
-| 5 | Field test ต่อเนื่อง ≥24 ชม. | Field Testing | เริ่มไม่ช้ากว่าเที่ยง 6 ธ.ค. บอร์ดต้องไม่ดับ |
+| 5 | Field test ต่อเนื่อง ≥24 ชม. | Field Testing | ◐ เริ่มแล้วตั้งแต่ตี 1 จันทร์ 7 ธ.ค. ครบราวตี 1 อังคาร 8 ธ.ค. บอร์ดต้องไม่ดับ แล้วดึงข้อมูลเก็บทันที |
 | 6 | รายงาน ≤10 หน้า, สไลด์, วิดีโอ 3–5 นาที, peer evaluation, จองคิว | ส่งงาน/นำเสนอ | ข้อ 3 |
 
 **P1: ได้คะแนนเพิ่มชัดเจน**
@@ -1627,24 +2539,71 @@ cd C:\Embedded\Project\ProjectEmbeded\ml
 
 **P2: ถ้ามีเวลา:** ตั้งเกณฑ์ตรวจผ้าใหม่หลังขึ้นโครง (ข้อ 2.11), heartbeat ของ gateway, ACK/retry (E4), node ตัวที่สอง (ข้อ 4.5), Deploy Vercel (ข้อ 2.7)
 
-### 4.3 ทำอะไรเป็นอย่างต่อไป (ลำดับถัดไปทันที)
+### 4.3 งานที่เหลือ เรียงจากง่ายไปยาก (อัปเดต จันทร์ 7 ธ.ค.)
 
-1. **ตรวจ AI บนบอร์ดด้วยค่าจริง:** ถ้าบอร์ดไม่ได้ดับหลัง 23:20 ของ 4 ธ.ค. ควรเห็นบรรทัด `AI p=...` ที่ไม่มี `[FAKE]` ส่งผลมาตรวจ และรัน `check_point.py` เทียบ p กับบอร์ด
-2. **เริ่มงาน P0 ข้อ 1–3 วันนี้:** กลไก + servo + e-stop, Discord, ซื้อ BH1750
-3. **ตัดสินใจเรื่อง replay ของ AI สำหรับเดโม** (ข้อ 2.14)
-4. **ตั้งเวลาเริ่ม field test** ให้ชัด และเตรียมไฟเลี้ยงบอร์ดสองตัวให้ไม่ถูกถอด
-5. เริ่มร่างรายงานและสไลด์ระหว่างรอฮาร์ดแวร์ (ใช้ตารางผลจาก `ml/out/report.md` ได้เลย)
+**บริบท:** ส่งงานอังคาร 8 ธ.ค. 23:59 (grace ถึง 06:00 วันที่ 9 แล้วหัก −5 คะแนน/วัน) นำเสนอวันเดียวกัน field test เดินอยู่และครบราวตี 1 วันอังคาร เวลาที่ระบุเป็นการประมาณของผมเอง ไม่ใช่ข้อมูลจริง
+
+**บันทึกเหตุการณ์ระหว่าง field test (ใช้เขียนรายงาน ตรวจเวลาจริงกับข้อมูลของตัวเองอีกที เวลาด้านล่างอ่านจากข้อความ Discord):**
+
+| เวลา (7 ธ.ค.) | เหตุการณ์ | ผลต่อ field test |
+|---|---|---|
+| ~09:23 | อัปโหลดโค้ด Discord ลง gateway → gateway รีบูต (Discord ขึ้นสาเหตุ "เสียบไฟ/เปิดเครื่อง") | node ยังทำงานต่อ ผู้ใช้แจ้งว่าข้อมูลยังต่อเนื่อง แต่ gateway หยุดไปช่วงอัปโหลด/รีบูต ให้ดูช่องว่างของ `seq` และเวลาในข้อมูลที่ดึงจาก NETPIE เพื่อรายงานเวลาที่ขาดจริง ตัวนับ `lost` และ uptime ของ gateway เริ่มนับใหม่จากจุดนี้ ประวัติความกดใน NVS ยังอยู่ (ขาดไม่เกิน 12 นาที) |
+| ~09:31–~09:47 | ค่าจำลอง AI (`fake rh=90 hour=16:30`) นาน 15 นาที ราวสั่งเข้าที่ร่ม | `ai_test = true` ช่วงนี้ ห้ามนับ `p_rain` และ `rack_pos` เป็นผลจริง และราวอาจค้างที่ร่มต่ออีก ≥10 นาทีตาม hysteresis |
+| 7 ธ.ค. ~16:54–16:57 (gateway), ~16:58–17:00 (node) | อัปโหลดเฟิร์มแวร์รุ่น OTA รอบแรกผ่าน USB ทั้ง gateway และ node (ข้อ 2.18) ผู้ใช้ตัดสินใจอัปโหลดระหว่าง field test | gateway และ node รีบูต `seq` ของ node และ `lost`/uptime ของ gateway เริ่มนับใหม่ ข้อมูลขาดตามเวลาที่อัปโหลด เวลาตามที่ผู้ใช้แจ้ง (ยังไม่ได้ตรวจกับช่องว่างของข้อมูลใน NETPIE) ใส่ `--event` ของ `fetch_fieldtest.py` สองรายการ คือ 16:54 gateway และ 16:58 node (ตรวจว่าสคริปต์รับ `--event` ซ้ำได้) และแยกช่วงนี้ออกจากความล้มเหลวของระบบ ทุกครั้งที่อัปโหลดเพิ่มทาง OTA ให้จดเวลาเพิ่มเป็นแถวใหม่ |
+
+**กฎระหว่างรอ field test:** ห้ามอัปโหลดโค้ดเข้าบอร์ด ห้ามสั่ง `reboot` และห้ามถอดไฟทั้ง gateway และ node เขียนโค้ดไว้ก่อนได้แต่ยังไม่อัปโหลด แล้ว**รวมการแก้เฟิร์มแวร์ทุกอย่างไว้อัปโหลดรอบเดียว**หลังดึงข้อมูลเสร็จ (Discord, ขยาย `fake`, แก้ servo, ISR) **อัปเดต 7 ธ.ค.:** ผู้ใช้ตัดสินใจอัปโหลดเฟิร์มแวร์รุ่น OTA ลงทั้งสองบอร์ดระหว่าง field test โดยยอมรับว่าข้อมูลขาดช่วงสั้น ๆ กฎข้างต้นจึงใช้ไม่ได้กับรอบนี้ ให้จดเวลาทุกครั้งลงตารางเหตุการณ์ด้านบน และอัปโหลดให้น้อยครั้งที่สุด (ข้อ 2.18)
+
+**ระดับ 1: ง่าย (ไม่เกิน ~30 นาที ทำตอนนี้ได้เลย ไม่แตะบอร์ด)**
+
+| # | งาน | เกี่ยวกับ | หมายเหตุ |
+|---|---|---|---|
+| 1 | จองคิวนำเสนอใน booking sheet (ลิงก์ใน MyCourseVille) | นำเสนอ | **ทำก่อนเพื่อน ๆ ชิ่งคิวเต็ม** ควรเลือกคิวช่วงบ่าย/เย็นถ้าเลือกได้ เพราะ servo ต้องรอ field test จบตี 1 แล้วค่อยแก้ (ลำดับ 14) |
+| 2 | ตรวจ Git/secrets | M8 | `git check-ignore -v include/secrets.h` และ `.env.local`; ตรวจว่า `CMD_KEY`, `CMD_PIN`, Wi-Fi, NETPIE token/secret, Discord URL ไม่อยู่ในไฟล์ที่ commit และไม่อยู่ใน history; `secrets.example.h` เป็นค่าตัวอย่างเท่านั้น; ทุกคนมี commit ของตัวเอง |
+| 3 | ✅ เว็บ: `lib/types.ts` + `page.tsx` | ข้อ 2.14 / 2.17 | **ทำแล้ว (7 ธ.ค.)** `types.ts` มีฟิลด์ครบ แก้ `rack_pos` ให้รับ 5 ค่า (`sun/shade/moving/estop/unknown`) และคอมเมนต์ `lux`; `page.tsx` แสดง `p_rain` เฉพาะเมื่อ `ai_ready === true` (ไม่งั้นขึ้น "AI ยังไม่พร้อม"/"รอโมเดล"), เพิ่มป้าย "AI: ค่าจำลอง" เมื่อ `ai_test` เป็น true, แท็บตำแหน่งราวแสดงครบทุกสถานะ, แก้คอมเมนต์เกณฑ์เป็น 15%/31% และใช้ `>=` ให้ตรงกับ firmware ตรวจชนิดข้อมูลด้วย TypeScript กับ stub แล้วผ่าน ยังไม่ได้รันในเบราว์เซอร์ ต้องวางไฟล์แล้วเปิดดูเอง |
+| 4 | Peer evaluation (ทุกคนส่งแยกคนละฉบับ) | ส่งงาน | 10–15 นาที ส่งตอนนี้ไม่ต้องรอใคร |
+| 5 | ✅ สคริปต์ดึงข้อมูล field test | Metrics | **เขียนแล้ว** `tools/fetch_fieldtest.py` (ข้อ 2.5.1) ทดสอบกับเซิร์ฟเวอร์จำลองรูปแบบ NETPIE Feed แล้ว **ยังไม่เคยรันกับ NETPIE จริง** ให้ลองดึงช่วงสั้น ๆ (`--hours 1`) ให้ผ่านก่อนเวลาจริง |
+
+**ระดับ 2: ปานกลาง (30–90 นาที)**
+
+| # | งาน | เกี่ยวกับ | หมายเหตุ |
+|---|---|---|---|
+| 6 | ร่างรายงาน ≤10 หน้า | ส่งงาน | เริ่มได้ตอนนี้ ใส่: บทบาทสมาชิก, ประกาศ AI tools (Claude), อ้างอิง (Open-Meteo, ERA5, ไลบรารี), เทียบงานที่มี, ตารางผลโมเดลจาก `ml/out/report.md`, ลอจิกฝนอย่างเดียว vs ฝน + AI, ข้อจำกัด (ไม่มี feedback ตำแหน่ง servo, e-stop บนเว็บพึ่งเน็ต, ESP-NOW ไม่เข้ารหัส), คอนโซลระยะไกล (ข้อ 2.17) |
+| 7 | **ดึงข้อมูล field test ทันทีที่ครบ** | Metrics, Field Testing | รัน `tools/fetch_fieldtest.py` (คำสั่งในข้อ 2.5.1) ใส่ `--event` เหตุการณ์ 09:23 และ `--exclude` ช่วง `fake` 09:31–09:48 ได้ไฟล์ `report.md` (Availability, PDR, ช่องว่าง, สถิติ AI) กับ `raw_long.csv` เก็บไว้ทันที เพราะ Feed เก็บแค่ 7 วัน (ฟิลด์ความกด/`p_rain` 30 วัน) และ failure test จะทำให้ตัวนับรีเซ็ต |
+| 8 | Metrics ≥3 อย่างด้วยข้อมูลจริง | Metrics | PDR + uptime (จากลำดับ 7) + AI precision/recall (มีแล้ว) ครบ 3 แล้ว เพิ่มความมั่นใจด้วย: DHT22 เทียบเทอร์โมมิเตอร์ หรือ Open-Meteo, ตรวจผ้า 20 ครั้ง, เซนเซอร์ฝน 10 ครั้ง, latency เซนเซอร์ → dashboard 10 ครั้ง (ใช้ `reply_id` ของคอนโซลวัดเวลาคำสั่ง → คำตอบได้เป็น metric เสริม) รายงาน mean/min/max |
+| 9 | สไลด์นำเสนอ 10 นาที (รวมเดโมสด) | นำเสนอ | โครงจากข้อ 3; เตรียมช่องว่างสำหรับผล servo ไว้ ถ้าไม่ทันใช้แผนสำรองข้อ 4.9 |
+| 10 | ทดสอบ failure (จด**ขั้นตอน + ผล**) | Test plan | ทำ**หลังลำดับ 7 เท่านั้น**: Wi-Fi/hotspot หลุดแล้วกลับ, ถอด DHT22 หรือ BMP280 (`ai_ready` ต้องเป็น false), ไฟ gateway ดับแล้วเปิด (ประวัติกลับมา), servo ติดขัด (ทำได้เมื่อ servo หมุนแล้ว) ใช้ `info` ผ่านคอนโซลดูสถานะได้ |
+
+**ระดับ 3: ค่อนข้างยาก (1–2 ชม. ต้องแก้เฟิร์มแวร์ จึงรอหลัง field test)**
+
+| # | งาน | เกี่ยวกับ | หมายเหตุ |
+|---|---|---|---|
+| 11 | **Discord (M6): ใช้งานได้แล้ว เหลือทดสอบประเภทอื่น** | M6 | ✅ webhook, `route.ts`, อัปโหลด, ข้อความ เริ่มทำงาน/AI/ราวเข้าที่ร่ม เหลือ: เพิ่ม `maxblk` ใน `info`, `discord test` + ดูค่า stack, ทดสอบฝนจริง/ออกไปตาก/e-stop/node ออฟไลน์/Wi-Fi หลุด (ข้อ 2.10 ขั้น 4–8) ทำหลัง field test จบ และเก็บภาพหน้าจอ Discord เป็นหลักฐานในรายงาน |
+| 12 | Replay ของ AI สำหรับเดโม | ข้อ 2.14 | ✅ **ใช้ได้แล้ว** `fake rh=90 hour=16:30` สั่งจากเว็บ → p = 89% → Discord แจ้ง → ราวสั่งเข้าที่ร่ม (ทดสอบ 7 ธ.ค.) เหลือ (ไม่บังคับ) สคริปต์เลือกกรณีจริงจาก Open-Meteo และต้องบอกในรายงานว่าเป็นการจำลอง |
+
+**ระดับ 4: ยากและเสี่ยงที่สุด (เส้นทางวิกฤต)**
+
+| # | งาน | เกี่ยวกับ | หมายเหตุ |
+|---|---|---|---|
+| 13 | ปิดลูปฝน/AI → servo + e-stop/timeout ทดสอบตามข้อ 2.16 ขั้น 6–7 | M2, M4, M7 | ทำได้หลังลำดับ 14 ผ่าน |
+| 14 | **แก้ servo ที่ไม่หมุน** | M2, M4, M7 | ยังไม่ได้ทำ (ผู้ใช้เลื่อนไว้) ลำดับแยกสาเหตุที่แนะนำ: (1) รัน sketch servo เปล่าที่เคยหมุน (สรุป `MG996R_360_Servo_Control_Summary.md`) บนบอร์ด + power bank ตัวเดียวกัน ถ้าหมุน = ฮาร์ดแวร์/ไฟปกติ; (2) ถ้า sketch เปล่าหมุนแต่ gateway ไม่หมุน สงสัย `servo_pwm.h` (ยังไม่เคยทดสอบกับ servo จริง) หรือลอจิก `act_task` ดู log `RACK:` ว่าขึ้น "เริ่มส่งสัญญาณ servo ไม่ได้" ไหม ลอง `jog sun 300` / `jog shade 300` ผ่านคอนโซล; (3) ทางสำรองคือสลับ `PwmServo` เป็น `Servo` ของ ESP32Servo (ข้อ 2.16 ระบุว่าเคยมีบั๊กกับ core 3.3.13) **ข้อขัดแย้ง:** ต้องใช้บอร์ด gateway ซึ่งกำลังทำ field test จึงรอหลังตี 1 วันอังคาร หรือยืม ESP32 ตัวที่ 3 มาแยกทดสอบ servo เปล่า |
+| 15 | กลไกราวแบบเล็กที่สุด + สวิตช์ตัดไฟ servo (และปุ่ม e-stop จริงถ้ามีเวลา) | M7 | ตะเกียบติดแขน servo ก็พอ (ข้อ 4.9) ต้องแยกน้ำจากอิเล็กทรอนิกส์ |
+| 16 | วิดีโอ 3–5 นาที | ส่งงาน | พึ่งลำดับ 11, 13, 14 ถ้า servo ไม่ทัน ถ่ายส่วนที่ทำงานจริงและบอกตรง ๆ ในวิดีโอ/รายงาน |
+| 17 | Embedded depth เพิ่ม (E2 ISR ฝน/e-stop เป็นข้อที่ง่ายสุด, E1 แยก tasks, E5 TLS) | Embedded Depth | ทำเฉพาะถ้าเหลือเวลาหลังลำดับ 14 ผ่าน เสี่ยงกระทบ servo |
+
+**ตัดทิ้ง ไม่ทำรอบนี้:** node ตัวที่สอง, Deploy Vercel, OTA, ACK/retry (E4)
+
+**จุดตัดสินใจ:** ถ้าหลังตี 1 วันอังคารแก้ servo แล้วยังไม่หมุนภายในเวลาที่ตั้งไว้ (กำหนดจากเวลาคิวนำเสนอที่จองได้) ให้เปลี่ยนเป็นแผนสำรองข้อ 4.9 ทันที แล้วโชว์ลอจิกผ่าน Serial/คอนโซลและ dashboard (`rack_pos` ที่เปลี่ยน) พร้อมบอกข้อจำกัดตรง ๆ
 
 ### 4.4 แผนตามวัน (ถึง 8 ธ.ค.)
 
 | วัน | งาน |
 |---|---|
-| **เสาร์ 5 ธ.ค. (วันนี้)** | ซื้อ BH1750 (+ ของ servo ที่ขาด); ประกอบกลไกแบบเล็กและง่ายที่สุด + e-stop; ทดสอบ servo เปล่า (ดู brownout); โค้ด servo + ปิดลูปกับเซนเซอร์ฝนและ `shade_advice`; Discord |
-| **อาทิตย์ 6 ธ.ค.** | ต่อ BH1750; ISR ฝน/e-stop; replay สำหรับเดโม; **เริ่ม field test ไม่ช้ากว่าเที่ยง** (ให้ครบ ≥24 ชม. ก่อนเย็น 7 ธ.ค.); ระหว่างรอร่างรายงาน/สไลด์; เก็บ metric ที่ทำได้ทันที (เซนเซอร์ฝน 10 ครั้ง, ตรวจผ้า 20 ครั้ง, DHT22 เทียบ Open-Meteo/เทอร์โมมิเตอร์อ้างอิง) |
-| **จันทร์ 7 ธ.ค.** | field test จบ ดึงข้อมูลจาก NETPIE คำนวณ uptime/PDR; ทดสอบ failure; จบรายงาน ถ่ายวิดีโอ 3–5 นาที สไลด์ peer evaluation; push Git และเช็ก secrets; ซ้อมเดโม; ยืนยันคิวนำเสนอ |
-| **อังคาร 8 ธ.ค.** | ตรวจชุดส่งงาน ส่งก่อน 23:59 (grace ถึง 06:00 วันที่ 9 แต่หลังจากนั้น −5 คะแนนต่อวัน); นำเสนอ 10 นาที (รวมเดโมสด) พร้อม hotspot และวิดีโอสำรอง |
+| **จันทร์ 7 ธ.ค. (วันนี้ ระหว่าง field test)** | ลำดับ 1–6 (จองคิว, Git, types/เว็บ, peer evaluation, สคริปต์ดึงข้อมูล, ร่างรายงาน) สไลด์ (9) Discord และ `fake` ใหม่ **อัปโหลดแล้วและใช้งานได้** (09:23) `route.ts` แก้และทดสอบแล้ว |
+| **อังคาร 8 ธ.ค. ตี 1** | field test ครบ 24 ชม. → ลำดับ 7 ดึงข้อมูลเก็บทันที |
+| **อังคาร 8 ธ.ค. เช้า** | (Discord และ `fake` ใหม่อัปโหลดไปแล้วเมื่อ 7 ธ.ค. ~09:23) อัปโหลดเฟิร์มแวร์รอบถัดไปเฉพาะที่ค้าง (แก้ servo, `maxblk`) → แก้ servo (14) → ปิดลูป (13) → ทดสอบ Discord ประเภทที่เหลือ + failure test (10) metrics เพิ่ม (8) |
+| **อังคาร 8 ธ.ค. บ่าย–เย็น** | ถ่ายวิดีโอ (16), จบรายงาน/สไลด์, push Git และเช็ก secrets ซ้ำ, ซ้อมเดโม, **ส่งก่อน 23:59**, นำเสนอตามคิวที่จอง (เอา hotspot และวิดีโอสำรองไปเอง) |
 
-**ถ้าเวลาไม่พอ ตัดตามลำดับ:** Deploy Vercel -> node ตัวที่สอง -> E4 -> E1 -> ส่วนเสริมของเว็บ -> การตั้งเกณฑ์ตรวจผ้าใหม่ **ห้ามตัด:** actuator ที่ปิดลูปกับ AI/เซนเซอร์ฝน (M2, M4), Discord (M6), เซนเซอร์ครบ 5 ชนิด (M1), e-stop/timeout (M7), Git ของทุกคน (M8), field test ≥24 ชม., metrics ≥3 อย่าง และชุดส่งงาน
+**ถ้าเวลาไม่พอ ตัดตามลำดับ:** E1/E2/E5 เพิ่ม -> replay AI (ใช้เดโมเฉพาะเซนเซอร์ฝน) -> metrics เสริม **ห้ามตัด:** Discord (M6), Git ของทุกคน (M8), metrics ≥3 จาก field test, ชุดส่งงาน และพยายามปิดลูป servo (M2, M4, M7) ให้ได้อย่างน้อยแบบเล็กที่สุด
 
 ระวังเรื่องเวลา: ซื้อของจากร้านใกล้ตัวเท่านั้น (สั่งออนไลน์ไม่ทัน)
 
@@ -1772,8 +2731,9 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 - P < `RAIN_P_OFF` (0.15) หรือไม่มีผลทำนาย ต่อเนื่อง 10 นาที -> ออกไปตาก (ไม่ใช้ "ไม่มีผ้า/แสงพอ" ตอนนี้ แสงพอจะเพิ่มเมื่อมีเซนเซอร์แสง)
 - ระหว่าง OFF กับ ON -> คงสถานะเดิม
 - (ยังไม่ทำ) เข้าที่ร่มเฉพาะเมื่อมีผ้าบนราว (`cloth` = true)
-- (ยังไม่ทำ) e-stop ISR -> หยุด servo ทันที
-- (ยังไม่ทำ) servo หมุนช้า ๆ ทีละองศา มี timeout ถ้านานเกินกำหนดให้หยุดและแจ้งเตือน (M7)
+- e-stop: ปุ่มบนเว็บ (latch, `release` เพื่อปล่อย) เขียนแล้ว ยังไม่ได้ทดสอบ / (ยังไม่ทำ) ปุ่มจริงแบบ ISR มี hook `ESTOP_BTN_PIN` เตรียมไว้ (ตอนนี้ -1 ปิดอยู่เพราะยังไม่มีปุ่ม)
+- servo 360° หมุนด้วยเวลา (กาง `write(1)` 740 ms / หุบ `write(179)` 750 ms) จำตำแหน่งในตัวแปร `rackPos` (เก็บ NVS) ไม่สั่งซ้ำถ้าอยู่ตำแหน่งนั้นแล้ว หมุนเป็นช่วงสั้นจึงมีการจำกัดเวลาในตัว e-stop ตัดการหมุนได้ เขียนแล้วใน `act_task` ยังไม่ได้ทดสอบกับ servo จริงบน gateway (ตรวจไม่ได้ว่าติดขัดจริง ดูข้อ 2.16) (M7) ยังไม่ได้ต่อ Discord แจ้งเตือน
+- ลำดับตัดสินของราว: e-stop > สั่งมือ (หมดอายุ 10 นาที) > อัตโนมัติ (ฝนเปียกหรือ AI แนะนำ -> `shade`)
 
 ### 4.8 ฟิลด์ JSON ที่ gateway ส่งขึ้น NETPIE
 
@@ -1785,8 +2745,10 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 | `rain`, `rain_raw` | เซนเซอร์ฝน (gateway) | ✅ |
 | `pressure_hpa`, `bmp_t_c`, `hist_min`, `dp1h_hpa`, `dp3h_hpa`, `dp1h_ok`, `dp3h_ok` | BMP280 (gateway) | ✅ (`dp*_hpa` มีเมื่อสะสมครบเวลา) |
 | `ai_ready`, `ai_test`, `p_rain`, `ai_us`, `shade_advice` | AI (gateway) | ✅ ส่งแล้ว (`p_rain` มีเมื่อ `ai_ready` เป็น true) |
-| `lux` | BH1750 | ☐ |
-| `rack_pos` (`"sun"` / `"shade"`) | servo | ☐ |
+| `lux` | BH1750 (gateway) | ✅ ทดสอบแล้ว (~70 lux ในห้อง) เว็บแสดงแล้ว |
+| `rack_pos` (`"sun"` / `"shade"` / `"moving"` / `"estop"` / `"unknown"`) | servo | ◐ เขียนโค้ดแล้ว ยังไม่ได้ทดสอบบน gateway |
+| `rack_mode` (`"auto"` / `"manual"` / `"estop"`) | servo | ◐ เขียนโค้ดแล้ว ยังไม่ได้ทดสอบ |
+| `reply_id`, `reply_from`, `reply_cmd`, `reply` | คอนโซลระยะไกล (ข้อ 2.17) | ✅ ใช้งานได้ (ผู้ใช้ทดสอบ) |
 
 ### 4.9 ความเสี่ยงและแผนสำรอง
 
@@ -1802,30 +2764,38 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 | เวลาไม่พอ | ตัดตามลำดับ: node ตัวที่สอง (ได้ 2 คะแนนด้วย node จำลองแทน) -> E4 -> E3 -> E5 ห้ามตัด: เซนเซอร์ 5 ชนิด, actuator, AI ที่คุม actuator, cloud + dashboard, Discord, Git ของทุกคน |
 | ฮาร์ดแวร์ actuator ยังไม่เสร็จใน 3 วัน | ทำกลไกแบบเล็กที่สุดก่อน (ตะเกียบติดแขน servo, ไม่ต้องรวม load cell) ให้ปิดลูปกับเซนเซอร์ฝนก่อน แล้วค่อยต่อ AI ถ้าติดจริงให้ใช้ actuator อื่นที่นับตามเกณฑ์ (ข้อ 4.10) |
 | gateway ดับระหว่าง field test | จ่ายไฟจากที่ชาร์จ/power bank ที่ไม่ถูกถอด ตรวจ `contiguous`/`hist_min` ใน Shadow ว่าไม่รีเซ็ต เตรียมวัดเวลาที่เริ่มและจบ |
+| ไฟ servo ไม่พอ (อัปโหลดไม่ได้/บอร์ดค้าง/ servo ไม่หมุน — เคยเกิดเมื่อใช้ไฟจาก USB/Vin) | แยกไฟ servo: power bank/อแดปเตอร์ 5 V ≥ 2 A จ่ายตรงให้ servo + ตัวเก็บประจุ 1000 µF ใกล้ servo + **GND ร่วมกับบอร์ด** ห้ามต่อ + ของแหล่งไฟเข้าบอร์ด (ดูข้อ 2.16) |
+| e-stop บนเว็บพึ่ง Wi-Fi/NETPIE ถ้าเน็ตหลุดสั่งหยุดไม่ได้ | เตรียมทางตัดไฟ servo ด้วยมือ (สวิตช์ในสาย 5 V) และติดปุ่มจริงที่ GPIO26 ถ้ามีเวลา (ตั้ง `ESTOP_BTN_PIN`) ถามผู้สอนว่า M7 นับ e-stop บนเว็บไหม |
+| อัปโหลดโค้ด/รีบูต/ถอดไฟบอร์ดระหว่าง field test ทำให้ uptime และ `lost` รีเซ็ต | รอจนครบ 24 ชม. แล้วดึงข้อมูลก่อน รวมการแก้เฟิร์มแวร์ไว้อัปโหลดรอบเดียว ถ้าจำเป็นต้องขัดจังหวะ จดเวลาไว้ในรายงาน |
+| servo ไม่หมุนจนใกล้เวลาส่ง | ตั้งจุดตัดสินใจตามคิวนำเสนอ (ข้อ 4.3) แล้วใช้แผนสำรอง: โชว์ลอจิกผ่าน `rack_pos`/คอนโซล + วิดีโอส่วนที่ทำงานจริง บอกข้อจำกัดตรง ๆ |
+| คอนโซลระยะไกลถูกใช้โดยคนที่ไม่ได้รับอนุญาต (ถ้า deploy ขึ้น Vercel) | ตั้ง `CMD_PIN` (บังคับบน Vercel), allowlist คำสั่งใน `route.ts`, ไม่ commit `CMD_KEY`/`CMD_PIN` |
+| Discord (TLS) กิน heap/ทำ heap แตกเป็นชิ้นจนบอร์ดไม่เสถียร | โค้ดข้าม TLS เองถ้าก้อน heap ว่าง < `DISCORD_MIN_HEAP` (ยังไม่เคยวัดค่านี้) เพิ่ม `maxblk` ใน `info` ตรวจหลังอัปโหลด และให้บอร์ดเดินอย่างน้อยหลายชั่วโมงก่อนเดโมจริง ถ้าไม่เสถียร ปิดการแจ้งเตือนด้วยการลบ URL ใน `secrets.h` (ระบบอื่นยังทำงานปกติ) |
+| OTA อัปโหลดไม่ผ่าน (Flash เต็มช่อง OTA, hotspot กันอุปกรณ์คุยกัน, `.local` หาไม่เจอบน Windows, hotspot หลุดแล้ว OTA ไม่ตอบ) | ดู `Flash: x%` ตอน build, ใช้ IP จาก Serial แทน `.local`, รีบูตบอร์ดนั้นหนึ่งครั้งหลัง hotspot กลับมา, สำรองด้วย USB (node = COM5, gateway = COM3) (ข้อ 2.18) |
 
 ### 4.10 ตัวเลือกที่ยังไม่ตัดสินใจ (เก็บไว้ก่อน)
 
 | เรื่อง | ตัวเลือก | หมายเหตุ |
 |---|---|---|
 | กลไก servo + ตะเกียบ | (ก) servo -> load cell -> ตะเกียบ (ผ้าแขวนบนตะเกียบ) หรือ (ข) servo -> ตะเกียบ -> load cell ที่ปลายตะเกียบ (แม่นกว่า ผ้าไม่ขึ้นกับจุดแขวน) | ดูข้อ 4.11 |
-| ไฟ servo | ที่ชาร์จมือถือ 5 V ≥ 2 A / MB102 breadboard power module / ใช้ไฟบอร์ดตรง (เสี่ยงรีเซ็ต) | ทดสอบ brownout ก่อนเลือก |
+| ไฟ servo | ที่ชาร์จมือถือ/power bank 5 V ≥ 2 A / อแดปเตอร์ 5 V / MB102 breadboard power module / ใช้ไฟบอร์ดตรง (เสี่ยงรีเซ็ต) | **เลือกใหม่: ไฟ 5 V แยกจากบอร์ด** (power bank หรืออแดปเตอร์ 5 V ≥ 2 A) ต่อ GND ร่วม เพราะเคยลองใช้ไฟจาก USB/Vin แล้วบอร์ดค้าง (ข้อ 2.16) |
 | เกณฑ์ตรวจผ้า | ตั้งใหม่หลังติดตั้งกับโครงจริง (ข้อ 2.11) | |
 | Deploy Vercel | NETPIE dashboard อย่างเดียว / เว็บ localhost / เว็บบน Vercel | ตัดสินใจก่อนเริ่ม field test (ข้อ 2.7) |
 | Node ตัวที่สอง | node จริง (3 คะแนน) / node จำลอง (2 คะแนน) | ข้อ 4.5 |
 | รัน AI บน gateway | TFLite Micro / MLP เขียน forward pass เอง | ข้อ 4.6 |
 | TLS ของ Discord | `setInsecure()` (ต้นแบบ ต้องระบุในรายงาน) / `setCACert` (ถ้าทำ E5) | ข้อ 2.10 |
+| วิธีอัปโหลดโค้ด | USB / OTA ผ่าน Wi-Fi | **เลือก OTA ทั้งสองบอร์ด** (รอบแรกต้อง USB) ยังไม่ได้ทดสอบ ข้อ 2.18 |
 | Actuator ถ้า servo ไม่ทัน | ทางเลือกอื่นที่นับเป็น actuator ตามเกณฑ์ (เช่น มอเตอร์ DC, ปั๊ม, solenoid) | ระบุไว้ในเกณฑ์ M2 |
-| เซนเซอร์แสง | BH1750 (แนะนำ) / KY-018 (ที่มีอยู่) | ข้อ 2.15 |
+| เซนเซอร์แสง | BH1750 (แนะนำ) / KY-018 (ที่มีอยู่) | **เลือก BH1750 ต่อที่ gateway** (ต่อและทดสอบแล้ว) ข้อ 2.15, 2.16 |
 | Replay ของ AI ตอนเดโม | ป้อนฟีเจอร์ชั่วโมงก่อนฝนตกจริงจากข้อมูล Open-Meteo ผ่านคำสั่ง `fake` (ต้องขยายให้ป้อน t และ hour) / เดโมเฉพาะเซนเซอร์ฝน (หยดน้ำ) | ข้อ 2.14 |
 
-### 4.11 แนวทาง servo ที่เคยคิดไว้ (พักไว้)
+### 4.11 แนวทาง servo ที่เคยคิดไว้ (โค้ดเขียนแล้วดูข้อ 2.16 ส่วนกลไกยังไม่ได้ทำ)
 
-- servo MG996R (เฟืองโลหะ) วางให้แกนตั้งตรงขึ้นบน ตะเกียบติดกับแขน servo กวาดในแนวระนาบ ราวมี 2 ตำแหน่ง (นอกชายคา / ใต้ที่ร่ม) อย่าตั้งมุมชิดปลายสุดของ servo
+- servo MG996R แบบ 360° (เฟืองโลหะ) วางให้แกนตั้งตรงขึ้นบน ตะเกียบติดกับแขน servo กวาดในแนวระนาบ ราวมี 2 ตำแหน่ง (นอกชายคา / ใต้ที่ร่ม) ตำแหน่งกำหนดจากเวลาที่หมุน (ไม่มี feedback) ควรมีที่กั้น/สวิตช์ปลายทางเพื่อโฮมมิ่ง
 - load cell แท่งอยู่ระหว่างแขน servo กับตะเกียบ (ลูกศรชี้ลง ปลายยึดฝั่ง servo ปลายอิสระฝั่งตะเกียบ) ปลายยึดต้องแข็ง (น็อต ไม่ใช่เทปนุ่ม) ปลายอิสระต้องลอย เผื่อสายหย่อน แขวนผ้าตำแหน่งเดิมทุกครั้ง
 - ชั่ง/ตรวจผ้าเฉพาะตอน servo หยุดนิ่ง รอ 1–2 วินาทีหลังหมุนเสร็จ gateway เป็นคนตัดสินว่าค่าจาก node ใช้ได้ไหม
-- ไฟ servo: แยกจากบอร์ด ต่อ GND ร่วมกัน ใส่ตัวเก็บประจุ 470–1000 µF ใกล้ servo (ขาสั้น = ลบ) ห้ามจ่ายจาก USB ของแล็ปท็อป; MB102 จ่ายได้จำกัด (~0.7 A) ตั้ง jumper ที่ 5 V
-- โค้ด: ไลบรารี `madhephaestus/ESP32Servo` หมุนช้า ๆ ทีละองศา `detach()` หลังหมุนเสร็จ timeout และ e-stop ผ่าน ISR
-- ทดสอบตามลำดับ: servo เปล่า (ดู brownout) -> ติดตะเกียบ/load cell/ผ้า -> อ่านค่าตอนหยุดเทียบก่อน–หลังหมุน -> เทียบค่าที่สองตำแหน่ง
+- ไฟ servo: แยกจากบอร์ด ต่อ GND ร่วมกัน ใส่ตัวเก็บประจุ 1000 µF ใกล้ servo (ขายาว = +) ห้ามจ่ายจาก USB ของแล็ปท็อปหรือขา Vin (**อัปเดต: เคยเลือกใช้ไฟจากขา Vin แต่เกิดบอร์ดค้าง/อัปโหลดไม่ได้ จึงเปลี่ยนเป็นไฟแยก ดูข้อ 2.16**); MB102 จ่ายได้จำกัด (~0.7 A) ตั้ง jumper ที่ 5 V
+- โค้ด: ขับ PWM ตรงผ่าน LEDC (`include/servo_pwm.h` เลิกใช้ ESP32Servo เพราะบั๊กกับ core 3.3.x ดูข้อ 2.16) สั่งทิศทาง + เวลาแบบ servo 360° แล้ว `detach()` หลังหยุด e-stop ผ่านตัวแปร (ISR ถ้ามีปุ่ม)
+- ทดสอบตามลำดับ: servo เปล่า + ไฟแยก (ดู brownout) -> ปรับเวลา/ทิศด้วย `jog` -> ติดตะเกียบ/load cell/ผ้า -> อ่านค่าตอนหยุดเทียบก่อน–หลังหมุน -> เทียบค่าที่สองตำแหน่ง
 - relay ใช้แทน servo หรือ e-stop ไม่ได้ (เปิด/ปิดอย่างเดียว ไม่นับเป็น actuator เอง)
 
 ---
@@ -1834,13 +2804,13 @@ label = มีฝน (> 0.1 mm) ในชั่วโมงถัดไป ไ�
 
 | ข้อ | เป้าหมาย | สถานะ |
 |---|---|---|
-| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, เซนเซอร์แสง | ◐ ใช้งานได้ 4 ชนิด (load cell + DHT22 ที่ node, ฝน + BMP280 ที่ gateway) เหลือเซนเซอร์แสง (BH1750 ข้อ 2.15) |
-| M2 | Actuator ≥1 (เช่น servo) | ☐ **เส้นทางวิกฤต** (ข้อ 4.11) |
+| M1 | เซนเซอร์ ≥5 ชนิด (node ≥2, gateway ≥2): load cell, DHT22 / ฝน, BMP280, เซนเซอร์แสง | ✅ ใช้งานได้ 5 ชนิด (load cell + DHT22 ที่ node, ฝน + BMP280 + BH1750 ที่ gateway) |
+| M2 | Actuator ≥1 (เช่น servo) | ◐ **เส้นทางวิกฤต** เขียนโค้ด servo 360° ใหม่แล้ว (ข้อ 2.16) ยังไม่ได้ทดสอบบน gateway (ต้องแยกไฟ servo ก่อน) และยังไม่มีกลไกราว |
 | M3 | Node -> Gateway | ✅ ESP-NOW |
-| M4 | AI closed loop (ทำนายฝน -> actuator) | ◐ AI รันบน gateway และส่ง `shade_advice` ได้แล้ว ขาด actuator ที่รับคำสั่ง |
+| M4 | AI closed loop (ทำนายฝน -> actuator) | ◐ AI รันบน gateway และส่ง `shade_advice` ได้แล้ว `rackDecide()` ใช้ `shade_advice` (ฝนจริงหรือ AI) สั่งหุบ/กางราวแล้ว (เขียนโค้ด ยังไม่ได้ทดสอบกับ servo จริงบน gateway) |
 | M5 | Cloud + Dashboard | ✅ ขึ้น NETPIE dashboard และตั้ง Schema ให้เก็บข้อมูลอนุกรมเวลาแล้ว (ดูกราฟ `pressure_hpa` ได้) |
-| M6 | Notification: Discord webhook (LINE Notify ปิดบริการแล้ว) | ☐ **เส้นทางวิกฤต** (ข้อ 2.10) |
-| M7 | Safety: DC เท่านั้น, timeout, e-stop, แยกน้ำจากอิเล็กทรอนิกส์, แบตมี protection | ☐ |
+| M6 | Notification: Discord webhook (LINE Notify ปิดบริการแล้ว) | ✅ ใช้งานได้บนบอร์ด 3 ประเภท เหลือทดสอบประเภทอื่น (ข้อ 2.10) |
+| M7 | Safety: DC เท่านั้น, timeout, e-stop, แยกน้ำจากอิเล็กทรอนิกส์, แบตมี protection | ◐ มี timeout + e-stop บนเว็บในโค้ดแล้ว (ยังไม่ได้ทดสอบ) ยังต้องแยกน้ำ/แบตมี protection และเช็กว่านับ e-stop บนเว็บไหม |
 | M8 | Git ของทุกคน | ◐ |
 | Scalability | `node_id` ในข้อความ (1 คะแนน) / node จำลอง (2) / node จริง 2 ตัว (3) | ✅ ระดับ 1 |
 
@@ -1848,8 +2818,8 @@ Embedded Depth เลือก 5 ข้อ (แต่ละข้อ 2 คะแ
 
 | ข้อ | ทำอย่างไร | สถานะ |
 |---|---|---|
-| E1 RTOS | gateway แยก 4 tasks (`rx_task`, `ai_task`, `act_task`, `notify_task`) ผ่าน queue/semaphore พร้อมเหตุผลของ priority | ☐ (มี queue แล้ว) |
-| E2 Interrupt | ISR ฝน (DO) และ e-stop -> semaphore | ☐ (ตอนนี้ polling ทุก 500 ms) |
+| E1 RTOS | gateway แยก 4 tasks (`rx_task`, `ai_task`, `act_task`, `notify_task`) ผ่าน queue/semaphore พร้อมเหตุผลของ priority | ◐ (มี queue และ `act_task` แล้ว ยังไม่แยก `rx_task` / `ai_task` / `notify_task`) |
+| E2 Interrupt | ISR ฝน (DO) และ e-stop -> semaphore | ☐ (ตอนนี้ polling ทุก 500 ms เตรียม ISR e-stop ไว้ใน `ESTOP_BTN_PIN` แต่ปิดอยู่เพราะยังไม่มีปุ่ม) |
 | E5 Security | MQTT over TLS (พอร์ต 1884) + secrets แยกไฟล์ใน .gitignore | ◐ (secrets แยกไฟล์แล้ว) |
 | E7 On-device AI | โมเดลรันบน gateway | ✅ รันบนบอร์ดแล้ว (`rain_predict()` ~441 µs) ต้องเดโมผลทำนายด้วยค่าจริง/replay และอธิบายโมเดลได้ |
 | E4 Reliable comm | ACK/retry ระหว่าง node-gateway + buffer เมื่อเน็ตหลุด | ☐ (มี seq/lost แล้ว) |
