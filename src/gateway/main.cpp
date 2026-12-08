@@ -7,8 +7,10 @@
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
 #include <Adafruit_BMP280.h>
-#include <BH1750.h>
+#include <BH1750.h>          // ใช้แค่เทียบค่ากับ driver ที่เขียนเอง (LUX_LIB_COMPARE)
 #include <math.h>
+#include <freertos/event_groups.h>
+#include <freertos/semphr.h>
 #include "messages.h"
 #include "secrets.h"
 #include "servo_pwm.h"      // PwmServo (LEDC ตรง ไม่ใช้ ESP32Servo)
@@ -31,8 +33,10 @@
 
 // ---------- เซนเซอร์ฝน ----------
 #define RAIN_AO_PIN 35      // AO ของโมดูลฝน (ADC1)
-#define RAIN_DO_PIN 25      // DO (เตรียมไว้ทำ ISR)
+#define RAIN_DO_PIN 25      // DO ของโมดูลฝน -> ISR ปลุก sense_task ให้อ่านทันที (E2)
+#define RAIN_DO_ISR 1       // 1 = ใช้ ISR ของสาย DO / 0 = ปิด (ถ้าไม่ได้ต่อสาย DO)
 #define RAIN_DEBUG  0       // 1 = พิมพ์ค่าดิบทุก 1 วินาที ใช้ตอน calibrate
+#define SENSE_PERIOD_MS 500 // timer สำรองของ sense_task: อ่าน AO ทุกเท่านี้แม้ไม่มี interrupt
 // ค่า raw ยิ่งต่ำยิ่งเปียก (ปรับตามผล calibrate)
 #define RAIN_ON_BELOW   2500   // ต่ำกว่านี้ = ฝน
 #define RAIN_OFF_ABOVE  3000   // สูงกว่านี้ = แห้ง (ช่องว่างกันค่ากระพริบ)
@@ -46,6 +50,7 @@
 // ---------- BH1750 (I2C ร่วมกับ BMP280: SDA 21 / SCL 22) ----------
 #define LUX_ADDR  0x23      // ADDR ลอย/ต่อ GND = 0x23, ต่อ 3V3 = 0x5C
 #define LUX_DEBUG 1         // 1 = พิมพ์ค่า lux ทุก 2 วินาที ใช้ตอนเทสเซนเซอร์แสง
+#define LUX_LIB_COMPARE 1   // 1 = คำสั่ง lux แสดงค่าจากไลบรารี BH1750 เทียบกับ driver ที่เขียนเอง (E8)
 
 // ---------- ราวหมุน: servo MG996R แบบ 360° (หมุนต่อเนื่อง) ----------
 #define SERVO_PIN          13       // D13
@@ -54,13 +59,13 @@
 #define SERVO_CMD_STOP     90       // หยุด (ถ้า servo ค่อย ๆ ไหลตอนสั่งหยุด ให้ปรับค่านี้)
 #define SERVO_CMD_OPEN     1        // กางออกไปตากแดด (sun)
 #define SERVO_CMD_CLOSE    179      // หุบเข้าที่ร่ม (shade)
-#define SERVO_OPEN_MS      740      // เวลาหมุนกางออก (ทดสอบได้ ~90° ปรับตามกลไก/โหลดจริง)
-#define SERVO_CLOSE_MS     750      // เวลาหมุนหุบ
+#define SERVO_OPEN_MS      820      // เวลาหมุนกางออก ~90° (วัดจริง 8 ธ.ค. ตอนไม่มีโหลด ปรับใหม่เมื่อติดตะเกียบ+load cell)
+#define SERVO_CLOSE_MS     810      // เวลาหมุนหุบเข้าร่ม ~90° (วัดจริงตอนไม่มีโหลด)
 #define SERVO_SETTLE_MS    300      // รอหลังสั่งหยุด ก่อนหยุดส่งสัญญาณ
 #define SERVO_JOG_MAX_MS   2000     // คำสั่ง jog หมุนได้นานสุดเท่านี้
 #define MANUAL_HOLD_MS     (10UL * 60UL * 1000UL)   // สั่งมือแล้วลืม: ครบเวลานี้กลับไปโหมดอัตโนมัติ
 #define RACK_USE_AI        1        // 1 = โหมดอัตโนมัติใช้คำแนะนำ AI ด้วย / 0 = ใช้เซนเซอร์ฝนอย่างเดียว
-#define ESTOP_BTN_PIN      -1       // ยังไม่มีปุ่ม = -1 / เมื่อมีปุ่มตั้งเป็น 26 (ต่อปุ่มระหว่างขากับ GND)
+#define ESTOP_BTN_PIN      26       // ปุ่ม e-stop (หรือสายจัมพ์แตะ GND) ขา INPUT_PULLUP, -1 = ปิด
 
 // ---------- AI ทำนายฝน ----------
 #define AI_DEBUG        1                          // 1 = พิมพ์ผลทำนายทุกครั้ง
@@ -78,7 +83,7 @@ bool  bmpOk = false;
 float pressureHpa = NAN;
 float bmpTempC = NAN;
 
-BH1750 lightMeter;
+BH1750 lightMeter;          // ไลบรารี ใช้เฉพาะคำสั่ง lux เพื่อเทียบค่า
 bool  luxOk = false;
 float luxVal = NAN;
 
@@ -144,6 +149,28 @@ volatile uint8_t  rackJog         = 0;         // 1 = หมุนทิศก�
 volatile uint32_t rackJogMs       = 0;
 volatile uint8_t  rackArrived     = 0xFF;      // act_task ตั้งเป็นตำแหน่งที่เพิ่งหมุนถึงจริง ๆ (ไม่รวม sync) notifyWatch() อ่านแล้วเคลียร์เป็น 0xFF
 
+// ---------- FreeRTOS (E1) + ISR แบบ deferred (E2) ----------
+// task         priority  ทำอะไร                              ตื่นเมื่อ
+// sense_task   3 สูงสุด  รับ e-stop, อ่านฝน + rackDecide()     semaphore จาก ISR (e-stop/DO ฝน) หรือ timeout 500 ms
+// act_task     2         หมุน servo                            event group (EV_CMD คำสั่งใหม่/jog, EV_ESTOP)
+// loopTask     1         Wi-Fi/MQTT/BMP280/BH1750/AI/ส่งข้อมูล  วนตาม Arduino loop()
+// notify_task  1 core 0  ส่ง Discord (HTTPS/TLS ช้า)            queue ของ discord_notify.h
+// เหตุผล: ความปลอดภัย (e-stop) และการตรวจฝนต้องมาก่อน, servo ต้องไม่ถูก TLS handshake ของ Discord หรือ MQTT ใน loop() ทำให้ช้า
+// ISR ทำแค่ตั้ง flag + xSemaphoreGiveFromISR แล้วออก งานจริงทำใน sense_task (deferred processing) ไม่มีการวน poll
+#define EV_ESTOP  BIT0                 // มีการสั่ง e-stop (ปลุก act_task / ขัดการหมุนทันที)
+#define EV_CMD    BIT1                 // ตำแหน่งที่ต้องการเปลี่ยน / jog / release
+EventGroupHandle_t rackEv   = nullptr;
+SemaphoreHandle_t  senseSem = nullptr; // binary semaphore: ISR -> sense_task
+TaskHandle_t actTaskH = nullptr, senseTaskH = nullptr;
+volatile bool     estopIrq = false, rainIrq = false;   // ISR บอก sense_task ว่าใครปลุก
+volatile uint32_t estopIsrN = 0, rainIsrN = 0;         // นับจำนวนครั้งที่ ISR ทำงาน (ดูในคำสั่ง tasks)
+
+static inline void rackKick()  { if (rackEv) xEventGroupSetBits(rackEv, EV_CMD); }
+static inline void rackEstopNow() {
+  rackEstop = true;
+  if (rackEv) xEventGroupSetBits(rackEv, EV_ESTOP);
+}
+
 const char *posName(uint8_t p) {
   return p == POS_SUN ? "sun" : (p == POS_SHADE ? "shade" : "unknown");
 }
@@ -168,11 +195,14 @@ void rackSavePos(uint8_t v) {
 static int rackDrive(PwmServo &sv, int cmd, uint32_t ms) {
   if (!sv.attach(SERVO_PIN, SERVO_US_MIN, SERVO_US_MAX)) return -1;
   sv.write(cmd);
-  uint32_t t0 = millis();
+  // รอครบเวลาหมุน หรือจนกว่าจะมี EV_ESTOP (ไม่วนเช็กตัวแปร: task หลับจนเกิดเหตุการณ์ใดเหตุการณ์หนึ่ง)
+  xEventGroupClearBits(rackEv, EV_ESTOP);               // ล้างบิตเก่าก่อน แล้วเช็ก flag กันพลาดช่วงระหว่างนี้
   int result = 0;
-  while (millis() - t0 < ms) {
-    if (rackEstop) { result = 1; break; }
-    vTaskDelay(pdMS_TO_TICKS(5));
+  if (rackEstop) {
+    result = 1;
+  } else {
+    EventBits_t b = xEventGroupWaitBits(rackEv, EV_ESTOP, pdFALSE, pdFALSE, pdMS_TO_TICKS(ms));
+    if ((b & EV_ESTOP) || rackEstop) result = 1;
   }
   sv.write(SERVO_CMD_STOP);
   vTaskDelay(pdMS_TO_TICKS(SERVO_SETTLE_MS));
@@ -180,14 +210,12 @@ static int rackDrive(PwmServo &sv, int cmd, uint32_t ms) {
   return result;
 }
 
-void actTask(void *) {
-  PwmServo sv;
-  for (;;) {
+// ทำงานที่ค้างอยู่ 1 อย่าง: คืน true ถ้าทำอะไรไป (ให้เช็กซ้ำ), false = ไม่มีงานแล้ว (กลับไปหลับรอ event group)
+static bool actStep(PwmServo &sv) {
     // 1) e-stop: ไม่หมุนอะไรทั้งนั้น
     if (rackEstop) {
       rackJog = 0;
-      vTaskDelay(pdMS_TO_TICKS(20));
-      continue;
+      return false;
     }
 
     // 2) jog: หมุนตามเวลาที่สั่งเพื่อปรับเทียบ ไม่เปลี่ยนตัวแปรตำแหน่ง
@@ -200,7 +228,7 @@ void actTask(void *) {
       rackDrive(sv, jog == 1 ? SERVO_CMD_OPEN : SERVO_CMD_CLOSE, ms);
       rackMoving = false;
       Serial.println("RACK: jog เสร็จ (ตัวแปรตำแหน่งไม่เปลี่ยน ถ้าตำแหน่งจริงต่างไป สั่ง sync sun|shade)");
-      continue;
+      return true;
     }
 
     // 3) หมุนไปตำแหน่งที่ต้องการ (เฉพาะตอนตำแหน่งปัจจุบันรู้แน่ หรือถูกสั่งมือ)
@@ -227,13 +255,26 @@ void actTask(void *) {
         Serial.println("RACK: เริ่มส่งสัญญาณ servo ไม่ได้ จะลองใหม่ใน 2 วินาที");
         vTaskDelay(pdMS_TO_TICKS(2000));
       }
-      continue;
+      return true;
     }
-    vTaskDelay(pdMS_TO_TICKS(20));
+    return false;
+}
+
+void actTask(void *) {
+  PwmServo sv;
+  for (;;) {
+    // หลับจนมีเหตุการณ์ (คำสั่งใหม่ / e-stop) ไม่ใช้ CPU ระหว่างรอ แล้วล้างบิตที่ได้
+    xEventGroupWaitBits(rackEv, EV_ESTOP | EV_CMD, pdTRUE, pdFALSE, portMAX_DELAY);
+    while (actStep(sv)) { }              // ทำจนไม่มีงานค้าง (เช่น ระหว่างหมุนมีคำสั่งใหม่เข้ามา)
   }
 }
 
-// ตัดสินว่าราวควรอยู่ที่ไหน (เรียกใน loop() ทุก 500 ms หลังอ่านเซนเซอร์ฝน)
+// ตั้งตำแหน่งที่ต้องการ และปลุก act_task เฉพาะตอนค่าเปลี่ยน
+static void rackSetWant(uint8_t w) {
+  if (rackWant != w) { rackWant = w; rackKick(); }
+}
+
+// ตัดสินว่าราวควรอยู่ที่ไหน (เรียกใน sense_task หลังอ่านเซนเซอร์ฝน: ทุก 500 ms หรือทันทีเมื่อ ISR ปลุก)
 void rackDecide() {
   uint32_t now = millis();
   if (rackManual && (int32_t)(now - rackManualUntil) >= 0) {
@@ -241,7 +282,7 @@ void rackDecide() {
     Serial.println("RACK: โหมดมือหมดเวลา กลับไปโหมดอัตโนมัติ");
   }
   if (rackManual) {
-    rackWant = rackManualWant;
+    rackSetWant(rackManualWant);
     return;
   }
   bool wantShade = rainState;                 // เซนเซอร์ฝนเปียก: เข้าที่ร่มทันที ไม่ผ่านโมเดล AI
@@ -255,7 +296,7 @@ void rackDecide() {
     if (want != rackPos)
       Serial.printf("RACK: อัตโนมัติ ต้องการ %s (rain=%d ai=%d)\n", posName(want), (int)rainState, (int)aiAdvice);
   }
-  rackWant = want;
+  rackSetWant(want);
 }
 
 void rackPrintStatus() {
@@ -304,21 +345,24 @@ bool rackCommand(String c) {
     rackWant = want;
     rackForce = true;
     rackManual = true;
+    rackKick();                                  // ปลุก act_task (event group)
     return true;
   }
   if (a == "auto") {
     rackManual = false;
     Serial.println("CMD: auto");
+    if (senseSem) xSemaphoreGive(senseSem);      // ให้ sense_task ตัดสินใหม่ทันที ไม่ต้องรอรอบ 500 ms
     return true;
   }
   if (a == "estop" || a == "stop") {
-    rackEstop = true;
+    rackEstopNow();
     Serial.println("CMD: estop (สั่ง release เพื่อปล่อย)");
     return true;
   }
   if (a == "release") {
     rackEstop = false;
     Serial.println("CMD: release");
+    rackKick();
     return true;
   }
   if (a == "sync") {
@@ -330,6 +374,7 @@ bool rackCommand(String c) {
     rackManual = false;
     rackSavePos(p);
     Serial.printf("CMD: sync pos=%s (ไม่ได้หมุน)\n", posName(p));
+    if (senseSem) xSemaphoreGive(senseSem);      // ให้ sense_task ตัดสินใหม่ทันทีจากตำแหน่งที่ sync
     return true;
   }
   if (a == "jog") {
@@ -339,6 +384,7 @@ bool rackCommand(String c) {
     if (ms > (long)SERVO_JOG_MAX_MS) ms = SERVO_JOG_MAX_MS;
     rackJogMs = (uint32_t)ms;
     rackJog = (b == "sun") ? 1 : 2;
+    rackKick();
     return true;
   }
   if (a == "rack" || a == "status") {
@@ -348,7 +394,22 @@ bool rackCommand(String c) {
   return false;
 }
 
-void IRAM_ATTR onEstopIsr() { rackEstop = true; }
+// ---------- ISR (E2): ทำงานสั้นที่สุด แค่บอกว่าใครปลุก แล้วให้ semaphore ปลุก sense_task ----------
+void IRAM_ATTR onEstopIsr() {
+  estopIrq = true;
+  estopIsrN = estopIsrN + 1;
+  BaseType_t woke = pdFALSE;
+  xSemaphoreGiveFromISR(senseSem, &woke);
+  if (woke) portYIELD_FROM_ISR();      // sense_task priority สูงกว่า task ที่โดนขัด -> สลับไปทำทันทีหลังออกจาก ISR
+}
+
+void IRAM_ATTR onRainDoIsr() {
+  rainIrq = true;
+  rainIsrN = rainIsrN + 1;
+  BaseType_t woke = pdFALSE;
+  xSemaphoreGiveFromISR(senseSem, &woke);
+  if (woke) portYIELD_FROM_ISR();
+}
 
 void rackBegin() {
   Preferences p;
@@ -365,11 +426,10 @@ void rackBegin() {
     Serial.println("RACK: ตำแหน่งไม่แน่นอน (รีบูต/e-stop กลางทางครั้งก่อน) โหมดอัตโนมัติจะไม่หมุนจนกว่าจะสั่ง sync sun|shade หรือ sun/shade");
   else
     Serial.printf("RACK: เริ่มที่ %s\n", posName(v));
-#if ESTOP_BTN_PIN >= 0
-  pinMode(ESTOP_BTN_PIN, INPUT_PULLUP);
-  attachInterrupt(digitalPinToInterrupt(ESTOP_BTN_PIN), onEstopIsr, FALLING);
-#endif
-  xTaskCreate(actTask, "act_task", 6144, nullptr, 2, nullptr);
+  rackEv   = xEventGroupCreate();
+  senseSem = xSemaphoreCreateBinary();
+  xTaskCreate(actTask, "act_task", 6144, nullptr, 2, &actTaskH);
+  rackKick();                          // ให้ act_task เช็กงานครั้งแรก
 }
 
 // ---------- สถานะของ node ที่ gateway รู้ (สำหรับส่งคำสั่งกลับ) ----------
@@ -425,6 +485,69 @@ void updateRain() {
   rainRaw = readRainRaw();
   if (!rainState && rainRaw < RAIN_ON_BELOW) rainState = true;
   else if (rainState && rainRaw > RAIN_OFF_ABOVE) rainState = false;
+}
+
+// ---------- sense_task (E1 + E2): งาน deferred ของ ISR + อ่านฝน + ตัดสินตำแหน่งราว ----------
+// หลับรอ senseSem: ISR ให้มา = ตื่นทันที, ไม่มี interrupt = timeout ทุก SENSE_PERIOD_MS (timer สำรองของค่า AO)
+void senseTask(void *) {
+  for (;;) {
+    xSemaphoreTake(senseSem, pdMS_TO_TICKS(SENSE_PERIOD_MS));
+
+    if (estopIrq) {                    // ISR ของปุ่ม/สายจัมพ์ e-stop
+      estopIrq = false;
+      if (!rackEstop) {
+        rackEstopNow();                // ตั้ง EV_ESTOP -> act_task หยุดหมุนทันที
+        Serial.printf("ESTOP: GPIO%d ถูกแตะ GND (ISR -> semaphore -> sense_task -> event group -> act_task) สั่ง release เพื่อปล่อย\n",
+                      ESTOP_BTN_PIN);
+      }
+    }
+
+    if (rainIrq) {                     // ISR ของสาย DO: อ่าน AO ทันทีไม่ต้องรอรอบ 500 ms
+      rainIrq = false;
+      static int lastDo = -1;
+      int lvl = digitalRead(RAIN_DO_PIN);
+      if (lvl != lastDo) {             // พิมพ์เฉพาะตอนระดับเปลี่ยนจริง กัน DO กระพริบแล้วพิมพ์รัว
+        lastDo = lvl;
+        Serial.printf("RAIN: DO=%d (%s) ISR ปลุกให้อ่านเซนเซอร์ทันที\n", lvl, lvl == LOW ? "เปียก" : "แห้ง");
+      }
+    }
+
+    updateRain();                      // ใช้ AO + hysteresis เป็นตัวตัดสิน (DO ใช้แค่ปลุกให้เร็ว)
+    rackDecide();
+  }
+}
+
+// เรียกท้าย setup(): สร้าง sense_task แล้วค่อยเปิด interrupt (semaphore ต้องมีก่อน ISR ทำงาน)
+void senseBegin() {
+  xTaskCreatePinnedToCore(senseTask, "sense_task", 5120, nullptr, 3, &senseTaskH, 1);
+#if ESTOP_BTN_PIN >= 0
+  pinMode(ESTOP_BTN_PIN, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(ESTOP_BTN_PIN), onEstopIsr, FALLING);
+#endif
+#if RAIN_DO_ISR
+  pinMode(RAIN_DO_PIN, INPUT_PULLUP);  // pull-up กันขาลอยถ้าถอดสาย DO (ไม่งั้น interrupt รัว)
+  attachInterrupt(digitalPinToInterrupt(RAIN_DO_PIN), onRainDoIsr, CHANGE);
+#endif
+  Serial.printf("RTOS: sense_task(p3) act_task(p2) loop(p1) notify_task(p1) | ISR e-stop=GPIO%d rainDO=%s\n",
+                ESTOP_BTN_PIN, RAIN_DO_ISR ? "GPIO25" : "ปิด");
+}
+
+// คำสั่ง tasks: แสดง task, priority, stack ที่เหลือต่ำสุด (หลักฐาน E1) และจำนวนครั้งที่ ISR ทำงาน (E2)
+static void printTask(const char *name, TaskHandle_t h) {
+  if (h == nullptr) { Serial.printf("  %-12s ไม่พบ\n", name); return; }
+  Serial.printf("  %-12s prio=%u stack_free_min=%u B\n", name,
+                (unsigned)uxTaskPriorityGet(h), (unsigned)uxTaskGetStackHighWaterMark(h));
+}
+
+void printTasks() {
+  Serial.println("TASKS (priority สูง = สำคัญกว่า):");
+  printTask("sense_task", senseTaskH);
+  printTask("act_task", actTaskH);
+  printTask("loopTask", xTaskGetHandle("loopTask"));
+  printTask("notify_task", xTaskGetHandle("notify_task"));
+  Serial.printf("ISR: estop=%lu rain_do=%lu | event bits=0x%02X\n",
+                (unsigned long)estopIsrN, (unsigned long)rainIsrN,
+                (unsigned)(rackEv ? xEventGroupGetBits(rackEv) : 0));
 }
 
 // ---------- ประวัติความกด ----------
@@ -565,10 +688,39 @@ void updateBmp() {
   }
 }
 
-// ---------- BH1750 ----------
+// ---------- BH1750: driver เขียนเอง (E8) คุยผ่าน I2C ด้วย Wire ตรง ๆ ไม่ใช้ไลบรารี ----------
+// คำสั่ง 1 ไบต์ตาม datasheet: 0x01 Power On, 0x07 Reset (ล้าง data register), 0x10 วัดต่อเนื่องความละเอียดสูง (1 lx, ~120 ms/ครั้ง)
+// อ่านผล: ขอ 2 ไบต์ (MSB ก่อน) -> raw 16 บิต -> lux = raw / 1.2 (ค่า MTreg ตั้งต้น 69)
+#define BH1750_POWER_ON   0x01
+#define BH1750_RESET      0x07
+#define BH1750_CONT_HRES  0x10
+
+static bool bhWrite(uint8_t addr, uint8_t cmd) {
+  Wire.beginTransmission(addr);
+  Wire.write(cmd);
+  return Wire.endTransmission() == 0;  // 0 = อุปกรณ์ตอบ ACK
+}
+
+bool bhBegin(uint8_t addr) {
+  if (!bhWrite(addr, BH1750_POWER_ON)) return false;
+  bhWrite(addr, BH1750_RESET);          // reset ใช้ได้เฉพาะตอน power on
+  if (!bhWrite(addr, BH1750_CONT_HRES)) return false;
+  delay(180);                           // การวัดครั้งแรกของโหมด H-res ใช้สูงสุด 180 ms
+  return true;
+}
+
+// คืนค่า lux หรือ -1 ถ้าอ่านไม่ได้
+float bhReadLux(uint8_t addr) {
+  if (Wire.requestFrom((int)addr, 2) != 2) return -1.0f;
+  uint8_t hi = Wire.read();             // อ่านแยกบรรทัด ให้ลำดับ MSB -> LSB แน่นอน
+  uint8_t lo = Wire.read();
+  uint16_t raw = ((uint16_t)hi << 8) | lo;
+  return raw / 1.2f;
+}
+
 bool initLux() {
-  if (lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, LUX_ADDR, &Wire)) {
-    Serial.printf("BH1750 OK addr=0x%02X\n", LUX_ADDR);
+  if (bhBegin(LUX_ADDR)) {
+    Serial.printf("BH1750 OK addr=0x%02X (driver เขียนเอง)\n", LUX_ADDR);
     return true;
   }
   Serial.println("BH1750 not found (เช็ก SDA=21 SCL=22 VCC=3V3 GND และ ADDR ลอย)");
@@ -578,8 +730,8 @@ bool initLux() {
 // เรียกทุก ~2 วินาที
 void updateLux() {
   static int fails = 0;
-  float l = lightMeter.readLightLevel();
-  if (l < 0 || l > 120000) {           // อ่านพลาด (ไลบรารีคืนค่าติดลบ)
+  float l = bhReadLux(LUX_ADDR);
+  if (l < 0 || l > 120000) {           // อ่านพลาด (driver คืน -1)
     if (++fails >= 5) {
       luxOk = false;
       luxVal = NAN;
@@ -605,8 +757,20 @@ bool handleExtraSerial(const String &cmd) {
     Serial.printf("--- จบ พบ %d อุปกรณ์ ---\n", found);
     return true;
   }
-  if (cmd == "lux") {
-    Serial.printf("lux=%.1f ok=%d\n", luxVal, (int)luxOk);
+  if (cmd == "lux") {                     // E8: ค่าจาก driver ที่เขียนเอง (เทียบกับไลบรารีถ้าเปิด LUX_LIB_COMPARE)
+    float mine = luxOk ? bhReadLux(LUX_ADDR) : -1.0f;
+    Serial.printf("lux driver(เขียนเอง)=%.1f ok=%d", mine, (int)luxOk);
+#if LUX_LIB_COMPARE
+    static bool libOk = false;
+    if (!libOk) libOk = lightMeter.begin(BH1750::CONTINUOUS_HIGH_RES_MODE, LUX_ADDR, &Wire);   // ส่งโหมดเดียวกัน (0x10)
+    if (libOk) Serial.printf(" | ไลบรารี=%.1f", lightMeter.readLightLevel());
+    else       Serial.printf(" | ไลบรารี: begin ไม่สำเร็จ");
+#endif
+    Serial.printf("\n");
+    return true;
+  }
+  if (cmd == "tasks") {                   // E1/E2: tasks, priority, stack, จำนวน ISR
+    printTasks();
     return true;
   }
   if (cmd == "discord" || cmd == "discord test") {
@@ -632,6 +796,7 @@ bool handleExtraSerial(const String &cmd) {
                   (int)mqtt.connected(), (int)timeValid(), mac, nodeAge, rackPosStr(),
                   rackEstop ? "estop" : (rackManual ? "manual" : "auto"),
                   discordConfigured() ? "on" : "off", (unsigned long)discordOk, (unsigned long)discordFail);
+    printTasks();
     return true;
   }
   if (cmd == "reboot") {
@@ -640,7 +805,7 @@ bool handleExtraSerial(const String &cmd) {
     return true;
   }
   if (cmd == "help") {
-    Serial.println("gateway: sun|shade|auto|estop|release|sync sun|shade|jog sun|shade <ms>|rack|status|scan|lux|ai|fake <dp1h> <dp3h> [rh] [t] [hour]|fake off|discord|discord test|info|reboot");
+    Serial.println("gateway: sun|shade|auto|estop|release|sync sun|shade|jog sun|shade <ms>|rack|status|scan|lux|tasks|ai|fake <dp1h> <dp3h> [rh] [t] [hour]|fake off|discord|discord test|info|reboot");
     Serial.println("node (ส่งไป node): t|p|c<กรัม>|r|s|x|info|reboot");
     return true;
   }
@@ -654,6 +819,7 @@ void aiTick() {
   uint32_t now = millis();
   if (fakeOn && (int32_t)(now - fakeUntil) >= 0) {
     fakeOn = false;
+    rainAi.begin(RAIN_P_ON, RAIN_P_OFF, AI_OFF_HOLD_MS);   // ล้างคำแนะนำ/ตัวจับเวลาที่ได้จากค่าจำลอง ให้ step() ตัดสินจาก p จริงรอบนี้เลย
     Serial.println("AI: ค่าจำลอง (fake) หมดเวลา กลับไปใช้ค่าจริง");
   }
 
@@ -767,6 +933,7 @@ void execCommand(String cmd) {
     // hour = ชั่วโมงเวลาไทย 14.5 หรือ 14:30   fake off = ยกเลิก
     if (n >= 2 && w[1] == "off") {
       fakeOn = false;
+      rainAi.begin(RAIN_P_ON, RAIN_P_OFF, AI_OFF_HOLD_MS);   // ล้างคำแนะนำจากค่าจำลอง ให้ AI จริงตัดสินใหม่ทันที (ไม่ต้องรอ hysteresis 10 นาที)
       Serial.println("fake: ปิดแล้ว");
       aiTick();
     } else if (n >= 2) {
@@ -1103,12 +1270,13 @@ static void otaBegin() {
   ArduinoOTA.setPassword(OTA_PASS);
   ArduinoOTA.onStart([]() {
     otaPrevEstop = rackEstop;
-    rackEstop = true;                     // หยุด servo ก่อนเริ่มเขียนแฟลช
+    rackEstopNow();                       // หยุด servo ก่อนเริ่มเขียนแฟลช (ปลุก act_task ผ่าน event group)
     Serial.println("OTA: เริ่มอัปโหลด (หยุด servo)");
   });
   ArduinoOTA.onEnd([]() { Serial.println("OTA: เสร็จ กำลังรีบูต"); });
   ArduinoOTA.onError([](ota_error_t e) {
     rackEstop = otaPrevEstop;             // อัปโหลดล้มเหลว: คืนสถานะ e-stop เดิม
+    rackKick();
     Serial.printf("OTA: error %u\n", (unsigned)e);
   });
   ArduinoOTA.begin();
@@ -1168,6 +1336,7 @@ void setup() {
           "ปิด (ไม่มี rain_model.h)"
 #endif
           );
+  senseBegin();                       // sense_task + เปิด ISR e-stop/DO ฝน (E1/E2)
 }
 
 void loop() {
@@ -1193,10 +1362,8 @@ void loop() {
   (void)lastRainDbg;   // ใช้เมื่อเปิด RAIN_DEBUG
   uint32_t now = millis();
 
-  if (now - lastRain >= 500) {          // เซนเซอร์ฝนทุก 500 ms
+  if (now - lastRain >= 500) {          // อ่านฝน + rackDecide() ย้ายไป sense_task แล้ว ที่นี่แค่ตรวจสถานะเพื่อแจ้ง Discord
     lastRain = now;
-    updateRain();
-    rackDecide();
     notifyWatch();
 #if RAIN_DEBUG
     if (now - lastRainDbg >= 1000) {
